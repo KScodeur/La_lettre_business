@@ -67,6 +67,11 @@ Create `server/.env` (see `server/.env.example`) and set the required values:
 - `PORT` (optional, default `4000`)
 - `CORS_ORIGIN` (comma-separated origins or `*`)
 
+### Health checks
+
+- `GET /health` for liveness
+- `GET /readyz` for DB connectivity
+
 ### Prisma migrations & seed
 
 ```bash
