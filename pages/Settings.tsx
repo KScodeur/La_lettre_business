@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { User, Transaction } from '../types';
-import { mockAuthService, mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 import { Save, User as UserIcon, Building, CreditCard, Loader2, Lock, Bell, Camera, Mail, AlertCircle, CheckCircle, Download, FileText } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -22,6 +22,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
   // Transactions State for Billing History
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loadingTrans, setLoadingTrans] = useState(false);
+  const [billingNote, setBillingNote] = useState('');
 
   useEffect(() => {
       if(initialTab) setActiveTab(initialTab);
@@ -30,10 +31,9 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
   useEffect(() => {
       if (activeTab === 'billing') {
           setLoadingTrans(true);
-          mockDataService.getUserTransactions(user.email).then(data => {
-              setTransactions(data);
-              setLoadingTrans(false);
-          });
+          setTransactions([]);
+          setBillingNote('Historique indisponible depuis l’API pour le moment.');
+          setLoadingTrans(false);
       }
   }, [activeTab, user.email]);
   
@@ -56,7 +56,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     e.preventDefault();
     setLoading(true);
     // Simulating updates
-    const updatedUser = await mockAuthService.updateProfile({
+    const updatedUser = await apiService.users.updateMe({
         name: formData.name,
         companyName: formData.companyName,
         vatNumber: formData.vatNumber
@@ -238,7 +238,12 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                 <h3 className="font-bold text-lg text-slate-900">{t('settings.billing.history')}</h3>
                                 <p className="text-sm text-slate-500">{t('settings.billing.history_desc')}</p>
                             </div>
-                         </div>
+                        </div>
+                        {billingNote && (
+                            <div className="mb-4 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                                {billingNote}
+                            </div>
+                        )}
 
                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                              {loadingTrans ? (

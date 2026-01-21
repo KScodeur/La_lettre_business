@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Check, Rocket, Building, ShieldCheck, Zap, Loader2, Tag, ArrowRight } from 'lucide-react';
+import { Check, Rocket, Building, ShieldCheck, Zap, Loader2, Tag } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { mockAuthService, mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 import { User, Pack, PromoCode } from '../types';
 
 interface PricingProps {
@@ -22,10 +22,13 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
   const [promoError, setPromoError] = useState('');
 
   useEffect(() => {
-      mockDataService.getPacks().then(data => {
-          setPacks(data);
+      apiService.packs.list().then(data => {
+          setPacks(data.map(pack => ({
+            ...pack,
+            features: pack.features.map(feature => feature.label)
+          })));
           setLoading(false);
-      });
+      }).catch(() => setLoading(false));
   }, []);
 
   const handleApplyPromo = async () => {
@@ -34,7 +37,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
       setPromoError('');
       setAppliedPromo(null);
 
-      const promo = await mockDataService.verifyPromo(promoCode);
+      const promo = await apiService.promos.verify(promoCode);
       if (promo) {
           setAppliedPromo(promo);
       } else {
@@ -64,10 +67,13 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
     }
 
     // Simulate API Call / Stripe
-    const updatedUser = await mockAuthService.addCredits(finalCredits);
-    onUpdateUser(updatedUser);
-    setPurchasing(null);
-    navigate('/create');
+    try {
+      const checkout = await apiService.checkout.pack(pack.id, appliedPromo?.code);
+      window.location.href = checkout.checkoutUrl;
+    } catch {
+      setPurchasing(null);
+      navigate('/create');
+    }
   };
 
   if (loading) return <div className="flex h-96 justify-center items-center"><Loader2 className="w-8 h-8 animate-spin text-primary"/></div>;

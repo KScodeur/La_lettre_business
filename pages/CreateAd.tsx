@@ -18,7 +18,8 @@ import {
   Lightbulb,
   ArrowRight
 } from 'lucide-react';
-import { mockAIService, mockDataService, mockAuthService } from '../services/mockService';
+import { apiService } from '../services/apiService';
+import { aiService } from '../services/aiService';
 import { useNavigate } from 'react-router-dom';
 import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -114,7 +115,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const handleAI = async () => {
     setLoadingAI(true);
     const mainDept = DEPARTMENTS_DATA.find(d => d.code === formData.selectedDepartments[0])?.name || 'France';
-    const variants = await mockAIService.generateVariants(formData.sector, mainDept);
+    const variants = await aiService.generateVariants(formData.sector, mainDept);
     
     const enrichedVariants = variants.map(v => ({
       ...v,
@@ -167,14 +168,16 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
      setIsPublishing(true);
 
      try {
-       const updatedUser = await mockAuthService.consumeCredit();
-       onUpdateUser(updatedUser);
-
-       await mockDataService.saveAd({
+       const created = await apiService.ads.create({
          ...formData,
-         department: formData.selectedDepartments.join(', '), 
+         department: formData.selectedDepartments.join(', '),
+         startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
+         endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
        });
-
+       if (user) {
+         onUpdateUser({ ...user, credits: Math.max(0, user.credits - 1) });
+       }
+       localStorage.setItem('last_ad_id', created.id);
        navigate('/upsell');
 
      } catch (error) {

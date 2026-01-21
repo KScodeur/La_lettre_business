@@ -7,7 +7,7 @@ import {
   ShieldCheck, 
   Zap
 } from 'lucide-react';
-import { mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 
 const Upsell = () => {
   const navigate = useNavigate();
@@ -16,7 +16,10 @@ const Upsell = () => {
   const handleUpgrade = async () => {
     setUpgrading(true);
     // Call service to mark the last created ad as premium
-    await mockDataService.upgradeAdToPremium();
+    const adId = localStorage.getItem('last_ad_id');
+    if (adId) {
+      await apiService.ads.upgradePremium(adId);
+    }
     // Redirect with a query param to show the success banner
     navigate('/dashboard?upgraded=true');
   };

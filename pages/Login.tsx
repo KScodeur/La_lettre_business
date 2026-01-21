@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { Send, Loader2 } from 'lucide-react';
-import { mockAuthService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSelector from '../components/LanguageSelector';
@@ -12,17 +12,25 @@ interface LoginProps {
 
 const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
   const { t } = useLanguage();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const user = await mockAuthService.login(email);
-    onLogin(user);
-    navigate('/dashboard');
-    setLoading(false);
+    setError('');
+    try {
+      const user = await apiService.auth.login(email, password);
+      onLogin(user);
+      navigate('/dashboard');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erreur de connexion');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -57,8 +65,11 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
               type="password" 
               className="w-full p-3 border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary outline-none"
               placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
             />
           </div>
+          {error && <p className="text-sm text-red-500">{error}</p>}
           
           <button 
             type="submit" 

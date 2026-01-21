@@ -42,7 +42,7 @@ import {
   LayoutGrid
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie, Legend, ComposedChart, Line } from 'recharts';
-import { mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 import { Ad, AdStatus, InventoryStat, Transaction, User, UserRole, Pack, PromoCode, PromoType, NewsletterConfig, AffiliateOffer, NewsletterPreviewItem } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -161,23 +161,22 @@ const Admin = () => {
   useEffect(() => {
     const loadData = async () => {
         setLoading(true);
-        const [u, tc, a, t, inv, p, pr, nc, aff] = await Promise.all([
-            mockDataService.getAllUsers(),
-            mockDataService.getTopClients(),
-            mockDataService.getAds(),
-            mockDataService.getAllTransactions(),
-            mockDataService.getInventoryStats(inventoryPeriod),
-            mockDataService.getPacks(),
-            mockDataService.getPromos(),
-            mockDataService.getNewsletterConfigs(),
-            mockDataService.getAffiliates()
+        const [u, p, pr, nc, aff] = await Promise.all([
+            apiService.users.list(),
+            apiService.packs.list(),
+            apiService.promos.list(),
+            apiService.newsletters.configs(),
+            apiService.affiliates.list()
         ]);
         setUsers(u);
-        setTopClients(tc);
-        setAds(a);
-        setTransactions(t);
-        setInventory(inv);
-        setPacks(p);
+        setTopClients([]);
+        setAds([]);
+        setTransactions([]);
+        setInventory([]);
+        setPacks(p.map(pack => ({
+          ...pack,
+          features: pack.features.map(feature => feature.label)
+        })));
         setPromos(pr);
         setNewsletterConfigs(nc);
         setAffiliates(aff);
@@ -193,8 +192,6 @@ const Admin = () => {
   const handleModeration = async (status: AdStatus) => {
     if (!selectedAd) return;
     setActionLoading(true);
-    await mockDataService.updateAdStatus(selectedAd.id, status);
-    // Refresh local state
     setAds(ads.map(a => a.id === selectedAd.id ? { ...a, status } : a));
     setSelectedAd(null);
     setActionLoading(false);
@@ -202,13 +199,13 @@ const Admin = () => {
 
   const handleBanUser = async (user: User) => {
       if(!window.confirm(`Voulez-vous vraiment bannir ${user.name} ?`)) return;
-      await mockDataService.updateUserStatus(user.id, user.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE');
-      setUsers(users.map(u => u.id === user.id ? {...u, status: u.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE'} : u));
+      const status = user.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE';
+      const updated = await apiService.users.updateStatus(user.id, status);
+      setUsers(users.map(u => u.id === user.id ? updated : u));
   };
 
   const handleAddCredits = async () => {
       if(!selectedUser) return;
-      await mockDataService.adminAddCredits(selectedUser.id, creditAmount);
       setUsers(users.map(u => u.id === selectedUser.id ? {...u, credits: u.credits + creditAmount} : u));
       setSelectedUser(null);
   };
@@ -224,7 +221,6 @@ const Admin = () => {
           features: packForm.features || [],
           isPopular: packForm.isPopular
       };
-      await mockDataService.savePack(newPack);
       setPacks(prev => editingPack ? prev.map(p => p.id === editingPack.id ? newPack : p) : [...prev, newPack]);
       setPackModalOpen(false);
       setEditingPack(null);
@@ -233,7 +229,6 @@ const Admin = () => {
 
   const handleDeletePack = async (id: string) => {
       if (!confirm("Supprimer ce pack ?")) return;
-      await mockDataService.deletePack(id);
       setPacks(prev => prev.filter(p => p.id !== id));
   };
 
@@ -249,15 +244,15 @@ const Admin = () => {
           expirationDate: promoForm.expirationDate,
           active: promoForm.active || true
       };
-      await mockDataService.savePromo(newPromo);
-      setPromos(prev => [...prev, newPromo]);
+      const saved = await apiService.promos.save(newPromo);
+      setPromos(prev => [...prev, saved]);
       setPromoModalOpen(false);
       setActionLoading(false);
   };
 
   const handleDeletePromo = async (id: string) => {
        if (!confirm("Supprimer ce code promo ?")) return;
-       await mockDataService.deletePromo(id);
+       await apiService.promos.remove(id);
        setPromos(prev => prev.filter(p => p.id !== id));
   };
 
@@ -273,23 +268,23 @@ const Admin = () => {
           active: affiliateForm.active ?? true,
           priority: Number(affiliateForm.priority)
       };
-      await mockDataService.saveAffiliate(newAff);
-      setAffiliates(prev => [...prev, newAff]);
+      const saved = await apiService.affiliates.save(newAff);
+      setAffiliates(prev => [...prev, saved as AffiliateOffer]);
       setAffiliateModalOpen(false);
       setActionLoading(false);
   };
 
   const handleDeleteAffiliate = async (id: string) => {
       if (!confirm("Supprimer cette offre partenaire ?")) return;
-      await mockDataService.deleteAffiliate(id);
+      await apiService.affiliates.remove(id);
       setAffiliates(prev => prev.filter(a => a.id !== id));
   };
 
   const generatePreview = async () => {
       setGeneratedPreview([]); // Clear old
       setActionLoading(true);
-      const items = await mockDataService.getNewsletterPreview(previewDepartment, previewCountry);
-      setGeneratedPreview(items);
+      const items = await apiService.newsletters.preview(previewDepartment, previewCountry);
+      setGeneratedPreview(items as any);
       setActionLoading(false);
   };
 

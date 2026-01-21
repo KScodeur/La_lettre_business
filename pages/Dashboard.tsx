@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap } from 'lucide-react';
-import { mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
+import { notificationService } from '../services/notificationService';
 import { Ad, AdStatus, User } from '../types';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -67,10 +68,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         setTimeout(() => setShowUpgradeSuccess(false), 5000);
     }
 
-    mockDataService.getAds().then((data) => {
+    apiService.ads.list().then((data) => {
       setAds(data);
       setLoading(false);
-    });
+    }).catch(() => setLoading(false));
 
     if ('Notification' in window && Notification.permission === 'default') {
       setShowNotifBanner(true);
@@ -78,10 +79,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   }, []);
 
   const enableNotifications = async () => {
-    const granted = await mockDataService.requestNotificationPermission();
+    const granted = await notificationService.requestPermission();
     if (granted) {
       setShowNotifBanner(false);
-      mockDataService.sendNotification("Notifications", "Active");
+      notificationService.send("Notifications", "Active");
     }
   };
 
@@ -93,7 +94,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const confirmDelete = async () => {
     if (!adToDelete) return;
     setIsDeleting(true);
-    await mockDataService.deleteAd(adToDelete);
+    await apiService.ads.remove(adToDelete);
     setAds(prev => prev.filter(ad => ad.id !== adToDelete));
     setIsDeleting(false);
     setDeleteModalOpen(false);
