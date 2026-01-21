@@ -105,7 +105,7 @@ model AdVariant {
 
 model Pack {
   id          String        @id @default(uuid())
-  name        String
+  name        String        @unique
   description String
   price       Int
   credits     Int
@@ -159,7 +159,7 @@ model Transaction {
 
 model NewsletterConfig {
   id        String   @id @default(uuid())
-  country   String
+  country   String   @unique
   frequency String
   day       String
   time      String

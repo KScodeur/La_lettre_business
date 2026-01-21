@@ -56,3 +56,11 @@ cd server
 npm install
 npm run dev
 ```
+
+### Prisma migrations & seed
+
+```bash
+cd server
+npm run prisma:migrate
+npm run prisma:seed
+```
