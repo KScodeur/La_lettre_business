@@ -31,9 +31,6 @@ newslettersRouter.patch("/configs/:id", requireAuth, requireAdmin, async (req, r
     });
     return res.json(config);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -73,9 +70,6 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
 
     return res.json(items);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

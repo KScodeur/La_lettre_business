@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { config } from "../config.js";
 import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { ApiError } from "../middleware/errors.js";
 
 export const checkoutRouter = Router();
 const stripe = new Stripe(config.STRIPE_SECRET_KEY, { apiVersion: "2024-06-20" });
@@ -22,25 +23,26 @@ checkoutRouter.post("/pack", requireAuth, async (req, res, next) => {
       include: { features: true },
     });
     if (!pack) {
-      return res.status(404).json({ message: "Pack not found" });
+      throw new ApiError(404, "Pack not found");
     }
 
     let finalPrice = pack.price;
     if (payload.promoCode) {
       const promo = await prisma.promoCode.findUnique({ where: { code: payload.promoCode } });
-      if (promo && promo.active) {
-        if (promo.expirationDate && promo.expirationDate < new Date()) {
-          return res.status(400).json({ message: "Promo expired" });
-        }
-        if (promo.maxUses && promo.currentUses >= promo.maxUses) {
-          return res.status(400).json({ message: "Promo limit reached" });
-        }
-        if (promo.type === "PERCENT") {
-          finalPrice = Math.round(finalPrice * (1 - promo.value / 100));
-        }
-        if (promo.type === "FIXED") {
-          finalPrice = Math.max(0, finalPrice - promo.value);
-        }
+      if (!promo || !promo.active) {
+        throw new ApiError(404, "Promo not found");
+      }
+      if (promo.expirationDate && promo.expirationDate < new Date()) {
+        throw new ApiError(400, "Promo expired");
+      }
+      if (promo.maxUses && promo.currentUses >= promo.maxUses) {
+        throw new ApiError(400, "Promo limit reached");
+      }
+      if (promo.type === "PERCENT") {
+        finalPrice = Math.round(finalPrice * (1 - promo.value / 100));
+      }
+      if (promo.type === "FIXED") {
+        finalPrice = Math.max(0, finalPrice - promo.value);
       }
     }
 
@@ -68,9 +70,6 @@ checkoutRouter.post("/pack", requireAuth, async (req, res, next) => {
     });
     return res.json({ checkoutUrl: session.url });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -103,9 +102,6 @@ checkoutRouter.post("/upsell", requireAuth, async (req, res, next) => {
     });
     return res.json({ checkoutUrl: session.url });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

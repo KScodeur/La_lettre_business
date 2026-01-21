@@ -37,9 +37,6 @@ authRouter.post("/login", async (req, res, next) => {
       },
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -73,9 +70,6 @@ authRouter.post("/register", async (req, res, next) => {
       },
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

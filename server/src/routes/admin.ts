@@ -23,9 +23,6 @@ adminRouter.patch("/users/:id/status", requireAuth, requireAdmin, async (req, re
     });
     return res.json(user);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

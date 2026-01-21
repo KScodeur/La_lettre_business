@@ -2,14 +2,19 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
+import { ApiError } from "../middleware/errors.js";
 
 export const usersRouter = Router();
 
 usersRouter.get("/me", requireAuth, async (req, res, next) => {
   try {
-    const user = await prisma.user.findUnique({ where: { id: req.user?.sub } });
+    const userId = req.user?.sub;
+    if (!userId) {
+      throw new ApiError(401, "Unauthorized");
+    }
+    const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) {
-      return res.status(404).json({ message: "User not found" });
+      throw new ApiError(404, "User not found");
     }
     return res.json({
       id: user.id,
@@ -36,8 +41,12 @@ usersRouter.patch("/me", requireAuth, async (req, res, next) => {
       })
       .parse(req.body);
 
+    const userId = req.user?.sub;
+    if (!userId) {
+      throw new ApiError(401, "Unauthorized");
+    }
     const user = await prisma.user.update({
-      where: { id: req.user?.sub },
+      where: { id: userId },
       data: payload,
     });
 
@@ -52,9 +61,6 @@ usersRouter.patch("/me", requireAuth, async (req, res, next) => {
       status: user.status,
     });
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

@@ -8,6 +8,7 @@ import pino from "pino";
 import pinoHttp from "pino-http";
 import { config } from "./config.js";
 import { prisma } from "./db/prisma.js";
+import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { authRouter } from "./routes/auth.js";
 import { adminRouter } from "./routes/admin.js";
 import { adsRouter } from "./routes/ads.js";
@@ -79,14 +80,8 @@ export const createApp = () => {
   app.use("/analytics", analyticsRouter);
   app.use("/webhooks", webhooksRouter);
 
-  app.use((req, res) => {
-    res.status(404).json({ message: "Not found", requestId: req.id });
-  });
-
-  app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
-    req.log.error({ err }, "Unhandled error");
-    res.status(500).json({ message: "Internal server error", requestId: req.id });
-  });
+  app.use(notFoundHandler);
+  app.use(errorHandler);
 
   return app;
 };
