@@ -46,3 +46,13 @@ A SaaS platform for local B2B advertising management.
 -   `npm run build`: Production build.
 -   `npm run seed`: Populate database with initial sectors/departments.
 -   `npm run test`: Run unit tests.
+
+## 🧩 Backend (API) - Early Scaffold
+
+The backend scaffold lives in `server/` and mirrors the v1 API contract in `docs/API_CONTRACT.md`.
+
+```bash
+cd server
+npm install
+npm run dev
+```
