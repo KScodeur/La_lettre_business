@@ -74,3 +74,16 @@ cd server
 npm run prisma:migrate
 npm run prisma:seed
 ```
+
+## 🚦 Staging deployment (Docker)
+
+```bash
+docker compose -f docker-compose.staging.yml up --build
+```
+
+Then run migrations/seeds from the API container:
+
+```bash
+docker exec -it business-letter-api npm run prisma:migrate
+docker exec -it business-letter-api npm run prisma:seed
+```
