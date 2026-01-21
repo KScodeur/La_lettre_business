@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
@@ -13,13 +12,21 @@ import Settings from './pages/Settings';
 import { User } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
 
+interface ProtectedRouteProps {
+  user: User | null;
+  children: React.ReactNode;
+  onLogout: () => void;
+}
+
+const ProtectedRoute = ({ user, children, onLogout }: ProtectedRouteProps) => {
+  if (!user) return <Navigate to="/login" replace />;
+  return <Layout user={user} onLogout={onLogout}>{children}</Layout>;
+};
+
 const App = () => {
   const [user, setUser] = useState<User | null>(null);
 
-  const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-    if (!user) return <Navigate to="/login" replace />;
-    return <Layout user={user} onLogout={() => setUser(null)}>{children}</Layout>;
-  };
+  const handleLogout = () => setUser(null);
 
   return (
     <LanguageProvider>
@@ -29,49 +36,49 @@ const App = () => {
           <Route path="/login" element={<Login onLogin={setUser} />} />
           
           <Route path="/dashboard" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Dashboard user={user} />
             </ProtectedRoute>
           } />
           
           <Route path="/ads" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Dashboard user={user} />
             </ProtectedRoute>
           } />
 
           <Route path="/stats" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Dashboard user={user} />
             </ProtectedRoute>
           } />
           
           <Route path="/create" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <CreateAd user={user} onUpdateUser={setUser} />
             </ProtectedRoute>
           } />
 
           <Route path="/upsell" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Upsell />
             </ProtectedRoute>
           } />
           
           <Route path="/pricing" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Pricing user={user} onUpdateUser={setUser} />
             </ProtectedRoute>
           } />
 
           <Route path="/billing" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Settings user={user} onUpdateUser={setUser} initialTab="billing" />
             </ProtectedRoute>
           } />
 
           <Route path="/settings" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Settings user={user} onUpdateUser={setUser} />
             </ProtectedRoute>
           } />
@@ -79,7 +86,7 @@ const App = () => {
           {/* Admin Routes */}
           <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
           <Route path="/admin/:tab" element={
-            <ProtectedRoute>
+            <ProtectedRoute user={user} onLogout={handleLogout}>
               <Admin />
             </ProtectedRoute>
           } />
