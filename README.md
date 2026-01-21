@@ -1,11 +1,48 @@
-<div align="center">
+# Business Letter 2.0 - Fullstack Next.js App
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+A SaaS platform for local B2B advertising management.
 
-  <h1>Built with AI Studio</h2>
+## 🚀 Quick Setup
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1.  **Clone the repository**
+2.  **Install dependencies**
+    ```bash
+    npm install
+    ```
+3.  **Environment Variables**
+    Create a `.env` file:
+    ```env
+    DATABASE_URL="postgresql://user:password@localhost:5432/business_letter"
+    REDIS_URL="redis://localhost:6379"
+    STRIPE_SECRET_KEY="sk_test_..."
+    OPENAI_API_KEY="sk_..."
+    JWT_SECRET="super-secret"
+    ```
+4.  **Docker (Database & Redis)**
+    ```bash
+    docker-compose up -d
+    ```
+5.  **Prisma Setup**
+    ```bash
+    npx prisma migrate dev
+    npx prisma db seed
+    ```
+6.  **Run Development Server**
+    ```bash
+    npm run dev
+    ```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## 🏗 Architecture
 
-</div>
+-   **Frontend**: React 18, Tailwind CSS, Headless UI, Recharts.
+-   **Backend**: Next.js API Routes (or Express), Prisma ORM.
+-   **Queue**: BullMQ + Redis for email processing.
+-   **Auth**: Passport JWT Strategy.
+-   **AI**: OpenAI API for ad content generation.
+
+## 📦 Key Scripts
+
+-   `npm run dev`: Start frontend & backend in watch mode.
+-   `npm run build`: Production build.
+-   `npm run seed`: Populate database with initial sectors/departments.
+-   `npm run test`: Run unit tests.
