@@ -1,23 +1,124 @@
 import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db/prisma.js";
+import { requireAuth } from "../middleware/auth.js";
 
 export const adsRouter = Router();
 
-adsRouter.get("/", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+adsRouter.get("/", requireAuth, async (req, res, next) => {
+  try {
+    const { status, country, department, sector } = req.query;
+    const ads = await prisma.ad.findMany({
+      where: {
+        userId: req.user?.sub,
+        status: typeof status === "string" ? status : undefined,
+        country: typeof country === "string" ? country : undefined,
+        department: typeof department === "string" ? department : undefined,
+        sector: typeof sector === "string" ? sector : undefined,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    return res.json(ads);
+  } catch (error) {
+    return next(error);
+  }
 });
 
-adsRouter.post("/", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+const adSchema = z.object({
+  title: z.string().min(3),
+  body: z.string().min(10),
+  department: z.string().min(2),
+  sector: z.string().min(2),
+  country: z.string().min(2).optional(),
+  ctaText: z.string().optional(),
+  targetUrl: z.string().url().optional(),
+  startDate: z.string().datetime().optional(),
+  endDate: z.string().datetime().optional(),
 });
 
-adsRouter.patch("/:id", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+adsRouter.post("/", requireAuth, async (req, res, next) => {
+  try {
+    const payload = adSchema.parse(req.body);
+    const ad = await prisma.ad.create({
+      data: {
+        userId: req.user?.sub ?? "",
+        title: payload.title,
+        body: payload.body,
+        department: payload.department,
+        sector: payload.sector,
+        country: payload.country ?? "France",
+        ctaText: payload.ctaText,
+        targetUrl: payload.targetUrl,
+        startDate: payload.startDate ? new Date(payload.startDate) : undefined,
+        endDate: payload.endDate ? new Date(payload.endDate) : undefined,
+      },
+    });
+    return res.status(201).json(ad);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
+    }
+    return next(error);
+  }
 });
 
-adsRouter.delete("/:id", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+adsRouter.patch("/:id", requireAuth, async (req, res, next) => {
+  try {
+    const payload = adSchema.partial().parse(req.body);
+    const existing = await prisma.ad.findFirst({
+      where: { id: req.params.id, userId: req.user?.sub },
+    });
+    if (!existing) {
+      return res.status(404).json({ message: "Ad not found" });
+    }
+
+    const ad = await prisma.ad.update({
+      where: { id: existing.id },
+      data: {
+        ...payload,
+        startDate: payload.startDate ? new Date(payload.startDate) : undefined,
+        endDate: payload.endDate ? new Date(payload.endDate) : undefined,
+      },
+    });
+    return res.json(ad);
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
+    }
+    return next(error);
+  }
 });
 
-adsRouter.post("/:id/upgrade-premium", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+adsRouter.delete("/:id", requireAuth, async (req, res, next) => {
+  try {
+    const existing = await prisma.ad.findFirst({
+      where: { id: req.params.id, userId: req.user?.sub },
+    });
+    if (!existing) {
+      return res.status(404).json({ message: "Ad not found" });
+    }
+    await prisma.ad.delete({ where: { id: existing.id } });
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
+  }
+});
+
+adsRouter.post("/:id/upgrade-premium", requireAuth, async (req, res, next) => {
+  try {
+    const existing = await prisma.ad.findFirst({
+      where: { id: req.params.id, userId: req.user?.sub },
+    });
+    if (!existing) {
+      return res.status(404).json({ message: "Ad not found" });
+    }
+
+    const ad = await prisma.ad.update({
+      where: { id: existing.id },
+      data: { isPremium: true },
+    });
+    return res.json(ad);
+  } catch (error) {
+    return next(error);
+  }
 });
