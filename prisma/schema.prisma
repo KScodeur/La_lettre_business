@@ -1,0 +1,218 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  ADVERTISER
+  GUEST
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum AdStatus {
+  DRAFT
+  PENDING
+  PUBLISHED
+  SCHEDULED
+  REJECTED
+}
+
+enum PromoType {
+  PERCENT
+  FIXED
+  CREDIT_BONUS
+}
+
+enum TransactionStatus {
+  COMPLETED
+  REFUNDED
+  FAILED
+}
+
+enum NewsletterItemType {
+  CLIENT
+  AFFILIATE
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  name         String
+  role         UserRole      @default(ADVERTISER)
+  credits      Int           @default(0)
+  avatar       String?
+  companyName  String?
+  vatNumber    String?
+  status       UserStatus    @default(ACTIVE)
+  joinedAt     DateTime      @default(now())
+  totalSpent   Int           @default(0)
+
+  ads          Ad[]
+  transactions Transaction[]
+
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model Ad {
+  id            String       @id @default(uuid())
+  userId        String
+  title         String
+  body          String
+  department    String
+  sector        String
+  status        AdStatus     @default(PENDING)
+  clicks        Int          @default(0)
+  ctr           Float        @default(0)
+  imageUrl      String?
+  ctaText       String?
+  country       String       @default("France")
+  isPremium     Boolean      @default(false)
+  targetUrl     String?
+  startDate     DateTime?
+  endDate       DateTime?
+  dailyClicks   Json?
+
+  user          User         @relation(fields: [userId], references: [id])
+  variants      AdVariant[]
+
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model AdVariant {
+  id            String    @id @default(uuid())
+  adId          String
+  title         String
+  body          String
+  cta           String
+  generatedByAi Boolean   @default(false)
+
+  ad            Ad        @relation(fields: [adId], references: [id])
+
+  createdAt     DateTime  @default(now())
+}
+
+model Pack {
+  id          String        @id @default(uuid())
+  name        String        @unique
+  description String
+  price       Int
+  credits     Int
+  isPopular   Boolean       @default(false)
+
+  features    PackFeature[]
+  transactions Transaction[]
+
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model PackFeature {
+  id       String @id @default(uuid())
+  packId   String
+  label    String
+
+  pack     Pack   @relation(fields: [packId], references: [id])
+
+  createdAt DateTime @default(now())
+}
+
+model PromoCode {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  type           PromoType
+  value          Int
+  maxUses        Int?
+  currentUses    Int       @default(0)
+  expirationDate DateTime?
+  active         Boolean   @default(true)
+
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Transaction {
+  id         String            @id @default(uuid())
+  userId     String
+  packId     String?
+  amount     Int
+  credits    Int
+  status     TransactionStatus @default(COMPLETED)
+  provider   String?
+
+  user       User              @relation(fields: [userId], references: [id])
+  pack       Pack?             @relation(fields: [packId], references: [id])
+
+  createdAt  DateTime          @default(now())
+}
+
+model NewsletterConfig {
+  id        String   @id @default(uuid())
+  country   String   @unique
+  frequency String
+  day       String
+  time      String
+  timezone  String
+  active    Boolean  @default(true)
+
+  jobs      NewsletterJob[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model NewsletterJob {
+  id          String             @id @default(uuid())
+  configId    String
+  scheduledAt DateTime
+  sentAt      DateTime?
+  status      String
+
+  config      NewsletterConfig  @relation(fields: [configId], references: [id])
+  items       NewsletterItem[]
+
+  createdAt   DateTime           @default(now())
+}
+
+model NewsletterItem {
+  id           String            @id @default(uuid())
+  jobId        String
+  type         NewsletterItemType
+  adId         String?
+  affiliateId  String?
+  position     Int
+
+  job          NewsletterJob     @relation(fields: [jobId], references: [id])
+  ad           Ad?               @relation(fields: [adId], references: [id])
+  affiliate    AffiliateOffer?   @relation(fields: [affiliateId], references: [id])
+
+  createdAt    DateTime          @default(now())
+}
+
+model AffiliateOffer {
+  id         String   @id @default(uuid())
+  title      String
+  body       String
+  ctaText    String
+  targetUrl  String
+  imageUrl   String?
+  countries  String[]
+  active     Boolean  @default(true)
+  priority   Int      @default(5)
+
+  newsletterItems NewsletterItem[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}

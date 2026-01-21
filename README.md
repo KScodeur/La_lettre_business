@@ -46,3 +46,49 @@ A SaaS platform for local B2B advertising management.
 -   `npm run build`: Production build.
 -   `npm run seed`: Populate database with initial sectors/departments.
 -   `npm run test`: Run unit tests.
+
+## 🧩 Backend (API) - Early Scaffold
+
+The backend scaffold lives in `server/` and mirrors the v1 API contract in `docs/API_CONTRACT.md`.
+
+```bash
+cd server
+npm install
+npm run dev
+```
+
+### Environment variables
+
+Create `server/.env` (see `server/.env.example`) and set the required values:
+
+- `DATABASE_URL`
+- `JWT_SECRET` (min 16 chars)
+- `JWT_EXPIRES_IN` (optional, default `7d`)
+- `PORT` (optional, default `4000`)
+- `CORS_ORIGIN` (comma-separated origins or `*`)
+
+### Health checks
+
+- `GET /health` for liveness
+- `GET /readyz` for DB connectivity
+
+### Prisma migrations & seed
+
+```bash
+cd server
+npm run prisma:migrate
+npm run prisma:seed
+```
+
+## 🚦 Staging deployment (Docker)
+
+```bash
+docker compose -f docker-compose.staging.yml up --build
+```
+
+Then run migrations/seeds from the API container:
+
+```bash
+docker exec -it business-letter-api npm run prisma:migrate
+docker exec -it business-letter-api npm run prisma:seed
+```
