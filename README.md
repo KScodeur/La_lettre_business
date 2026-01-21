@@ -67,6 +67,10 @@ Create `server/.env` (see `server/.env.example`) and set the required values:
 - `PORT` (optional, default `4000`)
 - `CORS_ORIGIN` (comma-separated origins or `*`)
 - `LOG_LEVEL` (optional, default `info`)
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_SUCCESS_URL`
+- `STRIPE_CANCEL_URL`
 
 ### Health checks
 
@@ -76,6 +80,13 @@ Create `server/.env` (see `server/.env.example`) and set the required values:
 ### Logging
 
 Structured logs are emitted via `pino` with a `requestId` for traceability.
+
+### Stripe payments & webhooks
+
+The API exposes:
+
+- `POST /checkout/pack` and `POST /checkout/upsell` to create Stripe Checkout sessions.
+- `POST /webhooks/stripe` to process payment confirmations.
 
 ### Prisma migrations & seed
 

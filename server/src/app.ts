@@ -51,6 +51,7 @@ export const createApp = () => {
       legacyHeaders: false,
     }),
   );
+  app.use("/webhooks", express.raw({ type: "application/json" }));
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/health", (_req, res) => {
