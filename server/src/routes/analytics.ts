@@ -11,8 +11,10 @@ analyticsRouter.get("/overview", requireAuth, async (req, res, next) => {
     if (!userId) {
       throw new ApiError(401, "Unauthorized");
     }
-    const [adsCount, clicksSum, ctrAvg] = await Promise.all([
+    const [adsCount, publishedCount, pendingCount, clicksSum, ctrAvg] = await Promise.all([
       prisma.ad.count({ where: { userId } }),
+      prisma.ad.count({ where: { userId, status: "PUBLISHED" } }),
+      prisma.ad.count({ where: { userId, status: "PENDING" } }),
       prisma.ad.aggregate({
         where: { userId },
         _sum: { clicks: true },
@@ -25,8 +27,10 @@ analyticsRouter.get("/overview", requireAuth, async (req, res, next) => {
 
     return res.json({
       adsCount,
+      publishedCount,
+      pendingCount,
       totalClicks: clicksSum._sum.clicks ?? 0,
-      avgCtr: ctrAvg._avg.ctr ?? 0,
+      avgCtr: Number(ctrAvg._avg.ctr ?? 0),
     });
   } catch (error) {
     return next(error);
@@ -50,6 +54,9 @@ analyticsRouter.get("/ads/:id", requireAuth, async (req, res, next) => {
       clicks: ad.clicks,
       ctr: ad.ctr,
       dailyClicks: ad.dailyClicks ?? [],
+      status: ad.status,
+      title: ad.title,
+      updatedAt: ad.updatedAt,
     });
   } catch (error) {
     return next(error);

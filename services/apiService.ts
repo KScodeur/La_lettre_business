@@ -119,7 +119,15 @@ export const apiService = {
     remove: (id: string) => request(`/affiliates/${id}`, { method: "DELETE" }),
   },
   analytics: {
-    overview: () => request<{ adsCount: number; totalClicks: number; avgCtr: number }>("/analytics/overview"),
+    overview: () =>
+      request<{
+        adsCount: number;
+        publishedCount: number;
+        pendingCount: number;
+        totalClicks: number;
+        avgCtr: number;
+      }>("/analytics/overview"),
+    adStats: (id: string) => request(`/analytics/ads/${id}`),
   },
   checkout: {
     pack: (packId: string, promoCode?: string) =>
