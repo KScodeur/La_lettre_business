@@ -1,21 +1,14 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
+import { config } from "../config.js";
 
 export interface AuthPayload {
   sub: string;
   role: "ADMIN" | "ADVERTISER" | "GUEST";
 }
 
-const getJwtSecret = () => {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new Error("JWT_SECRET is not set");
-  }
-  return secret;
-};
-
 export const signToken = (payload: AuthPayload) => {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: "7d" });
+  return jwt.sign(payload, config.JWT_SECRET, { expiresIn: config.JWT_EXPIRES_IN });
 };
 
 export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
@@ -26,7 +19,7 @@ export const requireAuth = (req: Request, res: Response, next: NextFunction) => 
 
   const token = header.replace("Bearer ", "");
   try {
-    const payload = jwt.verify(token, getJwtSecret()) as AuthPayload;
+    const payload = jwt.verify(token, config.JWT_SECRET) as AuthPayload;
     req.user = payload;
     return next();
   } catch {

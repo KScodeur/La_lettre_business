@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
-import { signToken } from "../middleware/auth.js";
+import { requireAuth, signToken } from "../middleware/auth.js";
 
 export const authRouter = Router();
 
@@ -84,6 +84,10 @@ authRouter.post("/logout", (_req, res) => {
   res.status(204).send();
 });
 
-authRouter.post("/refresh", (_req, res) => {
-  res.status(501).json({ message: "Not implemented" });
+authRouter.post("/refresh", requireAuth, (req, res) => {
+  if (!req.user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  const token = signToken({ sub: req.user.sub, role: req.user.role });
+  return res.json({ token });
 });

@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { config } from "./config.js";
 import { authRouter } from "./routes/auth.js";
 import { adminRouter } from "./routes/admin.js";
 import { adsRouter } from "./routes/ads.js";
@@ -15,7 +16,12 @@ import { webhooksRouter } from "./routes/webhooks.js";
 export const createApp = () => {
   const app = express();
 
-  app.use(cors());
+  app.use(
+    cors({
+      origin: config.CORS_ORIGIN === "*" ? true : config.CORS_ORIGIN.split(","),
+      credentials: true,
+    }),
+  );
   app.use(express.json({ limit: "2mb" }));
 
   app.get("/health", (_req, res) => {

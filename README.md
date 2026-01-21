@@ -57,6 +57,16 @@ npm install
 npm run dev
 ```
 
+### Environment variables
+
+Create `server/.env` (see `server/.env.example`) and set the required values:
+
+- `DATABASE_URL`
+- `JWT_SECRET` (min 16 chars)
+- `JWT_EXPIRES_IN` (optional, default `7d`)
+- `PORT` (optional, default `4000`)
+- `CORS_ORIGIN` (comma-separated origins or `*`)
+
 ### Prisma migrations & seed
 
 ```bash
