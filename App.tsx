@@ -1,11 +1,12 @@
 import React, { Suspense, useEffect } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
-import { User } from './types';
+import { User, UserRole } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
 import { apiService } from './services/apiService';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useSessionStore } from './store/sessionStore';
+import ProtectedAdminRoute from './components/ProtectedAdminRoute';
 
 const Landing = React.lazy(() => import('./pages/Landing'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
@@ -15,6 +16,7 @@ const Login = React.lazy(() => import('./pages/Login'));
 const Admin = React.lazy(() => import('./pages/Admin'));
 const Upsell = React.lazy(() => import('./pages/Upsell'));
 const Settings = React.lazy(() => import('./pages/Settings'));
+const Unauthorized = React.lazy(() => import('./pages/Unauthorized'));
 
 interface ProtectedRouteProps {
   user: User | null;
@@ -53,6 +55,7 @@ const App = () => {
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/login" element={<Login onLogin={setUser} />} />
+              <Route path="/unauthorized" element={<Unauthorized />} />
               
               <Route path="/dashboard" element={
                 <ProtectedRoute user={user} onLogout={handleLogout}>
@@ -103,14 +106,25 @@ const App = () => {
               } />
 
               {/* Admin Routes */}
-              <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
+              <Route path="/admin" element={
+                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+                  <Navigate to="/admin/overview" replace />
+                </ProtectedAdminRoute>
+              } />
               <Route path="/admin/:tab" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
+                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
                   <Admin />
-                </ProtectedRoute>
+                </ProtectedAdminRoute>
               } />
 
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route
+                path="*"
+                element={
+                  !user
+                    ? <Navigate to="/" replace />
+                    : <Navigate to={user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard'} replace />
+                }
+              />
             </Routes>
           </Suspense>
         </Router>

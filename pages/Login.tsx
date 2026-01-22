@@ -1,16 +1,19 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Send, Loader2 } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { useNavigate } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSelector from '../components/LanguageSelector';
+import { useSessionStore } from '../store/sessionStore';
+import { User, UserRole } from '../types';
 
 interface LoginProps {
-  onLogin: (user: any) => void;
+  onLogin: (user: User) => void;
 }
 
 const Login: React.FC<LoginProps> = ({ onLogin }) => {
+  const user = useSessionStore((state) => state.user);
   const [isRegister, setIsRegister] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [name, setName] = useState('');
@@ -23,6 +26,12 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (user) {
+      navigate(user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard');
+    }
+  }, [user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,7 +54,7 @@ const Login: React.FC<LoginProps> = ({ onLogin }) => {
           ? await apiService.auth.register(email, password, name)
           : await apiService.auth.login(email, password);
         onLogin(user);
-        navigate('/dashboard');
+        navigate(user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erreur de connexion');
