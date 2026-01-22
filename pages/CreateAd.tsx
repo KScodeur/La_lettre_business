@@ -168,8 +168,14 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
      setIsPublishing(true);
 
      try {
+       let imageUrl = formData.imageUrl;
+       if (imageUrl && imageUrl.startsWith('data:')) {
+         const upload = await apiService.uploads.uploadDataUrl(imageUrl);
+         imageUrl = upload.url;
+       }
        const created = await apiService.ads.create({
          ...formData,
+         imageUrl,
          department: formData.selectedDepartments.join(', '),
          startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
          endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,

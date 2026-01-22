@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
+import * as Sentry from "@sentry/node";
 
 export class ApiError extends Error {
   status: number;
@@ -17,6 +18,13 @@ export const notFoundHandler = (req: Request, res: Response) => {
 };
 
 export const errorHandler = (err: Error, req: Request, res: Response, _next: NextFunction) => {
+  if ((err as { code?: string }).code === "EBADCSRFTOKEN") {
+    return res.status(403).json({
+      message: "Invalid CSRF token",
+      requestId: req.id,
+    });
+  }
+
   if (err instanceof ZodError) {
     return res.status(400).json({
       message: "Invalid payload",
@@ -33,6 +41,9 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
     });
   }
 
+  if (Sentry.getClient()) {
+    Sentry.captureException(err);
+  }
   req.log.error({ err }, "Unhandled error");
   return res.status(500).json({ message: "Internal server error", requestId: req.id });
 };

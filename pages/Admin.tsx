@@ -161,17 +161,46 @@ const Admin = () => {
   useEffect(() => {
     const loadData = async () => {
         setLoading(true);
-        const [u, p, pr, nc, aff] = await Promise.all([
+        const [u, p, pr, nc, aff, adList, txs] = await Promise.all([
             apiService.users.list(),
             apiService.packs.list(),
             apiService.promos.list(),
             apiService.newsletters.configs(),
-            apiService.affiliates.list()
+            apiService.affiliates.list(),
+            apiService.admin.listAds(),
+            apiService.admin.listTransactions()
         ]);
         setUsers(u);
         setTopClients([]);
-        setAds([]);
-        setTransactions([]);
+        setAds(adList.map((ad: any) => ({
+          id: ad.id,
+          title: ad.title,
+          body: ad.body,
+          department: ad.department,
+          sector: ad.sector,
+          status: ad.status,
+          clicks: ad.clicks,
+          ctr: ad.ctr,
+          date: ad.createdAt,
+          image: ad.imageUrl,
+          ctaText: ad.ctaText,
+          country: ad.country,
+          dailyClicks: ad.dailyClicks ?? [],
+          isPremium: ad.isPremium,
+          userEmail: ad.user?.email,
+          targetUrl: ad.targetUrl
+        })));
+        setTransactions(
+          txs.map((tx: any) => ({
+            id: tx.id,
+            userEmail: tx.user?.email ?? 'unknown',
+            amount: tx.amount,
+            credits: tx.credits,
+            date: new Date(tx.createdAt).toLocaleDateString('fr-FR'),
+            status: tx.status,
+            packName: tx.pack?.name ?? 'N/A'
+          }))
+        );
         setInventory([]);
         setPacks(p.map(pack => ({
           ...pack,
@@ -192,9 +221,13 @@ const Admin = () => {
   const handleModeration = async (status: AdStatus) => {
     if (!selectedAd) return;
     setActionLoading(true);
-    setAds(ads.map(a => a.id === selectedAd.id ? { ...a, status } : a));
-    setSelectedAd(null);
-    setActionLoading(false);
+    try {
+      const updated = await apiService.admin.updateAdStatus(selectedAd.id, status);
+      setAds(ads.map(a => a.id === selectedAd.id ? { ...a, status: (updated as any).status } : a));
+      setSelectedAd(null);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleBanUser = async (user: User) => {
@@ -278,6 +311,17 @@ const Admin = () => {
       if (!confirm("Supprimer cette offre partenaire ?")) return;
       await apiService.affiliates.remove(id);
       setAffiliates(prev => prev.filter(a => a.id !== id));
+  };
+
+  const handleRefundTransaction = async (id: string) => {
+      if (!confirm("Marquer cette transaction comme remboursée ?")) return;
+      setActionLoading(true);
+      try {
+        await apiService.admin.refundTransaction(id);
+        setTransactions(transactions.map(tx => tx.id === id ? { ...tx, status: 'REFUNDED' } : tx));
+      } finally {
+        setActionLoading(false);
+      }
   };
 
   const generatePreview = async () => {
@@ -408,6 +452,15 @@ const Admin = () => {
                                   <div className="text-right">
                                       <p className="font-bold text-slate-900 text-sm">+{tx.amount} €</p>
                                       <span className={`text-[10px] font-bold uppercase ${tx.status === 'COMPLETED' ? 'text-green-600' : 'text-red-500'}`}>{tx.status}</span>
+                                      {tx.status === 'COMPLETED' && (
+                                          <button
+                                            onClick={() => handleRefundTransaction(tx.id)}
+                                            className="block text-[10px] font-bold text-amber-600 hover:text-amber-700 mt-1"
+                                            disabled={actionLoading}
+                                          >
+                                            Refund
+                                          </button>
+                                      )}
                                   </div>
                               </div>
                           ))}

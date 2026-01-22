@@ -7,6 +7,7 @@ declare global {
       user?: AuthPayload;
       id: string;
       log: Logger;
+      csrfToken: () => string;
     }
   }
 }

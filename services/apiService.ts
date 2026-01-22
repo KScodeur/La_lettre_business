@@ -2,29 +2,54 @@ import { Ad, PromoCode, Pack, User } from "../types";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
 
-const getToken = () => localStorage.getItem("auth_token");
-const setToken = (token: string | null) => {
-  if (token) {
-    localStorage.setItem("auth_token", token);
-  } else {
-    localStorage.removeItem("auth_token");
+let csrfToken: string | null = null;
+
+const fetchCsrfToken = async () => {
+  if (csrfToken) return csrfToken;
+  const response = await fetch(`${API_BASE}/auth/csrf`, { credentials: "include" });
+  if (!response.ok) {
+    throw new Error("Failed to fetch CSRF token");
   }
+  const data = (await response.json()) as { csrfToken?: string };
+  csrfToken = data.csrfToken ?? null;
+  return csrfToken;
 };
 
-const request = async <T>(path: string, options: RequestInit = {}): Promise<T> => {
+const request = async <T>(
+  path: string,
+  options: RequestInit = {},
+  allowRefresh = true,
+  allowCsrfRetry = true,
+): Promise<T> => {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  const token = getToken();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+
+  const method = (options.method ?? "GET").toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/auth/csrf") {
+    const token = await fetchCsrfToken();
+    if (token) {
+      headers.set("X-CSRF-Token", token);
+    }
   }
 
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
     headers,
+    credentials: "include",
   });
+
+  if (response.status === 401 && allowRefresh && !path.startsWith("/auth/")) {
+    await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include" });
+    return request<T>(path, options, false, allowCsrfRetry);
+  }
+
+  if (response.status === 403 && allowCsrfRetry) {
+    csrfToken = null;
+    await fetchCsrfToken();
+    return request<T>(path, options, allowRefresh, false);
+  }
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}));
@@ -38,44 +63,87 @@ const request = async <T>(path: string, options: RequestInit = {}): Promise<T> =
   return response.json() as Promise<T>;
 };
 
+const download = async (path: string, allowRefresh = true): Promise<Blob> => {
+  const response = await fetch(`${API_BASE}${path}`, {
+    credentials: "include",
+  });
+
+  if (response.status === 401 && allowRefresh && !path.startsWith("/auth/")) {
+    await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include" });
+    return download(path, false);
+  }
+
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.message || `Request failed (${response.status})`);
+  }
+
+  return response.blob();
+};
+
 export const apiService = {
   auth: {
     login: async (email: string, password: string) => {
-      const data = await request<{ token: string; user: User }>("/auth/login", {
+      const data = await request<{ user: User }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      setToken(data.token);
       return data.user;
     },
     register: async (email: string, password: string, name: string) => {
-      const data = await request<{ token: string; user: User }>("/auth/register", {
+      const data = await request<{ user: User }>("/auth/register", {
         method: "POST",
         body: JSON.stringify({ email, password, name }),
       });
-      setToken(data.token);
       return data.user;
     },
     logout: async () => {
       await request<void>("/auth/logout", { method: "POST" });
-      setToken(null);
+      csrfToken = null;
     },
     refresh: async () => {
-      const data = await request<{ token: string }>("/auth/refresh", { method: "POST" });
-      setToken(data.token);
-      return data.token;
+      await request<{ status: string }>("/auth/refresh", { method: "POST" });
+    },
+    requestReset: (email: string) =>
+      request<{ status: string; token?: string }>("/auth/request-reset", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+      }),
+    resetPassword: (token: string, password: string) =>
+      request<{ status: string }>("/auth/reset", {
+        method: "POST",
+        body: JSON.stringify({ token, password }),
+      }),
+    csrf: async () => {
+      const data = await request<{ csrfToken: string }>("/auth/csrf");
+      csrfToken = data.csrfToken;
+      return data;
     },
   },
   users: {
     getMe: () => request<User>("/users/me"),
     updateMe: (payload: Partial<User>) =>
       request<User>("/users/me", { method: "PATCH", body: JSON.stringify(payload) }),
+    transactions: () => request<any[]>("/users/me/transactions"),
+    downloadInvoice: (id: string) => download(`/users/me/transactions/${id}/invoice`),
     list: () => request<User[]>("/admin/users"),
     updateStatus: (id: string, status: "ACTIVE" | "BANNED") =>
       request<User>(`/admin/users/${id}/status`, {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
+  },
+  admin: {
+    listAds: (status?: string) =>
+      request<any[]>(`/admin/ads${status ? `?status=${encodeURIComponent(status)}` : ""}`),
+    updateAdStatus: (id: string, status: string) =>
+      request(`/admin/ads/${id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      }),
+    listTransactions: () => request<any[]>("/admin/transactions"),
+    refundTransaction: (id: string) =>
+      request(`/admin/transactions/${id}/refund`, { method: "PATCH" }),
   },
   ads: {
     list: () => request<Ad[]>("/ads"),
@@ -105,6 +173,11 @@ export const apiService = {
       request(`/newsletters/configs/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
     preview: (departmentCode: string, country: string) =>
       request("/newsletters/preview", {
+        method: "POST",
+        body: JSON.stringify({ departmentCode, country }),
+      }),
+    send: (departmentCode: string, country: string) =>
+      request("/newsletters/send", {
         method: "POST",
         body: JSON.stringify({ departmentCode, country }),
       }),
@@ -139,6 +212,18 @@ export const apiService = {
       request<{ checkoutUrl: string }>("/checkout/upsell", {
         method: "POST",
         body: JSON.stringify({ adId }),
+      }),
+  },
+  uploads: {
+    uploadDataUrl: (dataUrl: string, filename?: string) =>
+      request<{ url: string }>("/uploads", {
+        method: "POST",
+        body: JSON.stringify({ dataUrl, filename }),
+      }),
+    presign: (filename: string, contentType: string) =>
+      request<{ url: string; key: string }>("/uploads/presign", {
+        method: "POST",
+        body: JSON.stringify({ filename, contentType }),
       }),
   },
 };

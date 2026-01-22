@@ -1,14 +1,20 @@
 import compression from "compression";
+import cookieParser from "cookie-parser";
 import cors from "cors";
 import crypto from "crypto";
 import express from "express";
+import fs from "fs";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import jwt from "jsonwebtoken";
+import rateLimit, { ipKeyGenerator } from "express-rate-limit";
+import path from "path";
 import pino from "pino";
 import pinoHttp from "pino-http";
+import csurf from "csurf";
 import { config } from "./config.js";
 import { prisma } from "./db/prisma.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
+import { sanitizeBody } from "./middleware/sanitize.js";
 import { authRouter } from "./routes/auth.js";
 import { adminRouter } from "./routes/admin.js";
 import { adsRouter } from "./routes/ads.js";
@@ -18,12 +24,33 @@ import { checkoutRouter } from "./routes/checkout.js";
 import { newslettersRouter } from "./routes/newsletters.js";
 import { packsRouter } from "./routes/packs.js";
 import { promosRouter } from "./routes/promos.js";
+import { uploadsRouter } from "./routes/uploads.js";
 import { usersRouter } from "./routes/users.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { aiRouter } from "./routes/ai.js";
 
 export const createApp = () => {
   const app = express();
   app.set("trust proxy", 1);
+
+  const resolveRateLimitKey = (req: express.Request) => {
+    const header = req.headers.authorization;
+    const bearer = header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+    const cookieToken =
+      typeof req.cookies?.[config.COOKIE_NAME] === "string"
+        ? req.cookies[config.COOKIE_NAME]
+        : undefined;
+    const token = bearer ?? cookieToken;
+    if (!token) {
+      return ipKeyGenerator(req);
+    }
+    try {
+      const payload = jwt.verify(token, config.JWT_SECRET) as { sub?: string };
+      return payload.sub ?? ipKeyGenerator(req);
+    } catch {
+      return ipKeyGenerator(req);
+    }
+  };
 
   app.use(
     cors({
@@ -31,8 +58,22 @@ export const createApp = () => {
       credentials: true,
     }),
   );
-  app.use(helmet());
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "https://cdn.tailwindcss.com"],
+          styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+          fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+          imgSrc: ["'self'", "data:", "blob:"],
+          connectSrc: ["'self'"],
+        },
+      },
+    }),
+  );
   app.use(compression());
+  app.use(cookieParser());
   const logger = pino({ level: config.LOG_LEVEL });
   app.use(
     pinoHttp({
@@ -50,10 +91,31 @@ export const createApp = () => {
       limit: 100,
       standardHeaders: "draft-7",
       legacyHeaders: false,
+      keyGenerator: resolveRateLimitKey,
     }),
   );
   app.use("/webhooks", express.raw({ type: "application/json" }));
   app.use(express.json({ limit: "2mb" }));
+  app.use(sanitizeBody);
+  const csrfProtection = csurf({
+    cookie: {
+      httpOnly: true,
+      sameSite: "none",
+      secure: false, // Disable secure for proxy scenarios
+    },
+  });
+  app.use((req, res, next) => {
+    // Skip CSRF for webhooks and auth routes that use JWT
+    if (req.path.startsWith("/webhooks") || req.path.startsWith("/auth/")) {
+      return next();
+    }
+    return csrfProtection(req, res, next);
+  });
+  const uploadsDir = path.resolve(process.cwd(), "uploads");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  app.use("/uploads", express.static(uploadsDir));
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
@@ -78,6 +140,8 @@ export const createApp = () => {
   app.use("/newsletters", newslettersRouter);
   app.use("/affiliates", affiliatesRouter);
   app.use("/analytics", analyticsRouter);
+  app.use("/ai", aiRouter);
+  app.use("/uploads", uploadsRouter);
   app.use("/webhooks", webhooksRouter);
 
   app.use(notFoundHandler);

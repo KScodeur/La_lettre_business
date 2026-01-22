@@ -30,10 +30,31 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
 
   useEffect(() => {
       if (activeTab === 'billing') {
-          setLoadingTrans(true);
-          setTransactions([]);
-          setBillingNote('Historique indisponible depuis l’API pour le moment.');
-          setLoadingTrans(false);
+          const loadTransactions = async () => {
+            setLoadingTrans(true);
+            setBillingNote('');
+            try {
+              const data = await apiService.users.transactions();
+              const mapped = data.map((tx: any) => ({
+                id: tx.id,
+                userEmail: user.email,
+                amount: tx.amount,
+                credits: tx.credits,
+                date: new Date(tx.date).toLocaleDateString('fr-FR'),
+                status: tx.status,
+                packName: tx.packName
+              }));
+              setTransactions(mapped);
+              if (mapped.length === 0) {
+                setBillingNote('Aucune facture disponible.');
+              }
+            } catch (error) {
+              setBillingNote('Impossible de charger l’historique.');
+            } finally {
+              setLoadingTrans(false);
+            }
+          };
+          loadTransactions();
       }
   }, [activeTab, user.email]);
   
@@ -67,8 +88,20 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
-  const downloadInvoice = (txId: string) => {
-      alert(`Téléchargement de la facture ${txId} en cours... (Simulation)`);
+  const downloadInvoice = async (txId: string) => {
+      try {
+        const blob = await apiService.users.downloadInvoice(txId);
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `invoice-${txId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      } catch {
+        alert('Impossible de télécharger la facture.');
+      }
   };
 
   const TabButton = ({ id, label, icon: Icon }: { id: TabType, label: string, icon: any }) => (

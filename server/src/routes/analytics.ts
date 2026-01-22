@@ -3,6 +3,24 @@ import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errors.js";
 
+const formatDailyClicks = (value: unknown): number[] => {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return [];
+    if (typeof value[0] === "number") {
+      return value as number[];
+    }
+    if (typeof value[0] === "object" && value[0] !== null) {
+      return (value as Array<{ clicks: number }>).map((entry) => entry.clicks);
+    }
+  }
+  if (value && typeof value === "object") {
+    return Object.entries(value as Record<string, number>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([, clicks]) => clicks);
+  }
+  return [];
+};
+
 export const analyticsRouter = Router();
 
 analyticsRouter.get("/overview", requireAuth, async (req, res, next) => {
@@ -53,7 +71,7 @@ analyticsRouter.get("/ads/:id", requireAuth, async (req, res, next) => {
       id: ad.id,
       clicks: ad.clicks,
       ctr: ad.ctr,
-      dailyClicks: ad.dailyClicks ?? [],
+      dailyClicks: formatDailyClicks(ad.dailyClicks),
       status: ad.status,
       title: ad.title,
       updatedAt: ad.updatedAt,

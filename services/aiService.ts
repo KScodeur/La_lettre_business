@@ -1,23 +1,25 @@
 import { GeneratedVariant } from "../types";
+import { apiService } from "./apiService";
+
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000";
 
 export const aiService = {
-  generateVariants: async (sector: string, dept: string): Promise<GeneratedVariant[]> => {
-    return [
-      {
-        title: `Leader du ${sector} en ${dept} ?`,
-        body: "Démarquez-vous de la concurrence avec une offre claire et locale.",
-        cta: "Découvrir l'offre",
+  generateVariants: async (sector: string, department: string): Promise<GeneratedVariant[]> => {
+    const csrf = await apiService.auth.csrf();
+    const response = await fetch(`${API_BASE}/ai/generate`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrf.csrfToken,
       },
-      {
-        title: "Opportunité exclusive B2B",
-        body: `Attirez plus de clients dans le secteur ${sector} dès aujourd'hui.`,
-        cta: "Réserver un audit",
-      },
-      {
-        title: `Urgent : recherche partenaires ${sector}`,
-        body: "Rejoignez notre réseau et augmentez votre visibilité locale.",
-        cta: "Rejoindre le réseau",
-      },
-    ];
+      body: JSON.stringify({ sector, department }),
+    });
+
+    if (!response.ok) {
+      throw new Error("AI generation failed");
+    }
+
+    return response.json() as Promise<GeneratedVariant[]>;
   },
 };
