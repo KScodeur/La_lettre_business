@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { User, Transaction } from '../types';
-import { mockAuthService, mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
 import { Save, User as UserIcon, Building, CreditCard, Loader2, Lock, Bell, Camera, Mail, AlertCircle, CheckCircle, Download, FileText } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -22,6 +22,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
   // Transactions State for Billing History
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loadingTrans, setLoadingTrans] = useState(false);
+  const [billingNote, setBillingNote] = useState('');
 
   useEffect(() => {
       if(initialTab) setActiveTab(initialTab);
@@ -29,11 +30,31 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
 
   useEffect(() => {
       if (activeTab === 'billing') {
-          setLoadingTrans(true);
-          mockDataService.getUserTransactions(user.email).then(data => {
-              setTransactions(data);
+          const loadTransactions = async () => {
+            setLoadingTrans(true);
+            setBillingNote('');
+            try {
+              const data = await apiService.users.transactions();
+              const mapped = data.map((tx: any) => ({
+                id: tx.id,
+                userEmail: user.email,
+                amount: tx.amount,
+                credits: tx.credits,
+                date: new Date(tx.date).toLocaleDateString('fr-FR'),
+                status: tx.status,
+                packName: tx.packName
+              }));
+              setTransactions(mapped);
+              if (mapped.length === 0) {
+                setBillingNote('Aucune facture disponible.');
+              }
+            } catch (error) {
+              setBillingNote('Impossible de charger l’historique.');
+            } finally {
               setLoadingTrans(false);
-          });
+            }
+          };
+          loadTransactions();
       }
   }, [activeTab, user.email]);
   
@@ -56,7 +77,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     e.preventDefault();
     setLoading(true);
     // Simulating updates
-    const updatedUser = await mockAuthService.updateProfile({
+    const updatedUser = await apiService.users.updateMe({
         name: formData.name,
         companyName: formData.companyName,
         vatNumber: formData.vatNumber
@@ -67,8 +88,20 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
-  const downloadInvoice = (txId: string) => {
-      alert(`Téléchargement de la facture ${txId} en cours... (Simulation)`);
+  const downloadInvoice = async (txId: string) => {
+      try {
+        const blob = await apiService.users.downloadInvoice(txId);
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `invoice-${txId}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+      } catch {
+        alert('Impossible de télécharger la facture.');
+      }
   };
 
   const TabButton = ({ id, label, icon: Icon }: { id: TabType, label: string, icon: any }) => (
@@ -238,7 +271,12 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                 <h3 className="font-bold text-lg text-slate-900">{t('settings.billing.history')}</h3>
                                 <p className="text-sm text-slate-500">{t('settings.billing.history_desc')}</p>
                             </div>
-                         </div>
+                        </div>
+                        {billingNote && (
+                            <div className="mb-4 text-xs text-slate-500 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                                {billingNote}
+                            </div>
+                        )}
 
                          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                              {loadingTrans ? (

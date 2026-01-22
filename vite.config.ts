@@ -6,8 +6,10 @@ export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, '.', '');
     return {
       server: {
-        port: 3000,
+        port: 5173,
+        strictPort: true,
         host: '0.0.0.0',
+        allowedHosts: ['dev3.business-newsletter.com'],
       },
       plugins: [react()],
       define: {

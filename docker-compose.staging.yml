@@ -13,8 +13,8 @@ services:
 
   api:
     build:
-      context: ./server
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: server/Dockerfile
     container_name: business-letter-api
     environment:
       DATABASE_URL: "postgresql://business_letter:business_letter@db:5432/business_letter"
@@ -22,10 +22,18 @@ services:
       JWT_EXPIRES_IN: "7d"
       PORT: 4000
       CORS_ORIGIN: "http://localhost:5173"
+      REDIS_URL: "redis://redis:6379"
     depends_on:
       - db
+      - redis
     ports:
       - "4000:4000"
+
+  redis:
+    image: redis:7-alpine
+    container_name: business-letter-redis
+    ports:
+      - "6379:6379"
 
 volumes:
   db_data:

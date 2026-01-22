@@ -1,26 +1,31 @@
 FROM node:20-alpine AS base
 
-WORKDIR /app
+WORKDIR /app/server
 
-COPY package.json package-lock.json* ./
+COPY server/package.json server/package-lock.json* ./
 RUN npm install
 
-COPY tsconfig.json ./
-COPY src ./src
+COPY server/tsconfig.json ./tsconfig.json
+COPY server/src ./src
+COPY prisma /app/prisma
 
 RUN npm run build
+RUN npx prisma generate --schema /app/prisma/schema.prisma
 
 FROM node:20-alpine
 
-WORKDIR /app
+WORKDIR /app/server
 
 ENV NODE_ENV=production
 
-COPY --from=base /app/package.json /app/package-lock.json* ./
+COPY --from=base /app/server/package.json /app/server/package-lock.json* ./
 RUN npm install --omit=dev
 
-COPY --from=base /app/dist ./dist
+COPY --from=base /app/server/dist ./dist
+COPY --from=base /app/prisma /app/prisma
+COPY server/entrypoint.sh /app/server/entrypoint.sh
+RUN chmod +x /app/server/entrypoint.sh
 
 EXPOSE 4000
 
-CMD ["node", "dist/index.js"]
+ENTRYPOINT ["/app/server/entrypoint.sh"]

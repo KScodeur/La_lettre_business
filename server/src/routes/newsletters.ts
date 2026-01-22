@@ -2,6 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { config } from "../config.js";
+import { createNewsletterQueue } from "../queues/newsletterQueue.js";
+import { sendNewsletterEmail } from "../services/newsletterService.js";
 
 export const newslettersRouter = Router();
 
@@ -31,9 +34,6 @@ newslettersRouter.patch("/configs/:id", requireAuth, requireAdmin, async (req, r
     });
     return res.json(config);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -73,15 +73,90 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
 
     return res.json(items);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
 
-newslettersRouter.post("/send", requireAuth, requireAdmin, async (_req, res) => {
-  res.status(202).json({ message: "Newsletter dispatch queued" });
+newslettersRouter.post("/send", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = z
+      .object({
+        departmentCode: z.string().min(2),
+        country: z.string().min(2),
+      })
+      .parse(req.body);
+
+    const newsletterConfig = await prisma.newsletterConfig.findUnique({
+      where: { country: payload.country },
+    });
+    if (!newsletterConfig) {
+      return res.status(404).json({ message: "Config not found" });
+    }
+
+    const maxSlots = 5;
+    const ads = await prisma.ad.findMany({
+      where: {
+        status: { in: ["PUBLISHED", "SCHEDULED"] },
+        country: payload.country,
+        department: { contains: payload.departmentCode },
+      },
+      take: maxSlots,
+      orderBy: { createdAt: "desc" },
+    });
+
+    const items = ads.map((ad) => ({ type: "CLIENT" as const, adId: ad.id }));
+    if (items.length < maxSlots) {
+      const affiliates = await prisma.affiliateOffer.findMany({
+        where: {
+          active: true,
+          OR: [{ countries: { has: payload.country } }, { countries: { has: "All" } }],
+        },
+        orderBy: { priority: "asc" },
+        take: maxSlots - items.length,
+      });
+      affiliates.forEach((offer) =>
+        items.push({ type: "AFFILIATE" as const, affiliateId: offer.id }),
+      );
+    }
+
+    const job = await prisma.newsletterJob.create({
+      data: {
+        configId: newsletterConfig.id,
+        scheduledAt: new Date(),
+        status: "QUEUED",
+        items: {
+          create: items.map((item, index) => ({
+            type: item.type,
+            adId: "adId" in item ? item.adId : undefined,
+            affiliateId: "affiliateId" in item ? item.affiliateId : undefined,
+            position: index + 1,
+          })),
+        },
+      },
+      include: { items: { include: { ad: true, affiliate: true } }, config: true },
+    });
+
+    if (config.REDIS_URL) {
+      const { queue, connection } = createNewsletterQueue();
+      await queue.add("dispatch", { jobId: job.id });
+      await connection.quit();
+      return res.status(202).json({ message: "Newsletter queued", jobId: job.id });
+    }
+
+    await prisma.newsletterJob.update({
+      where: { id: job.id },
+      data: { status: "SENDING" },
+    });
+    await sendNewsletterEmail(job as any);
+    await prisma.newsletterJob.update({
+      where: { id: job.id },
+      data: { status: "SENT", sentAt: new Date() },
+    });
+
+    return res.status(201).json({ message: "Newsletter sent", jobId: job.id });
+  } catch (error) {
+    return next(error);
+  }
 });
 
 newslettersRouter.get("/jobs", requireAuth, requireAdmin, async (_req, res, next) => {

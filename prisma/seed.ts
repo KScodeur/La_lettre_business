@@ -4,7 +4,8 @@ import { PrismaClient, PromoType, UserRole } from "@prisma/client";
 const prisma = new PrismaClient();
 
 const main = async () => {
-  const passwordHash = await bcrypt.hash("Admin123!", 10);
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD || "Admin123!";
+  const passwordHash = await bcrypt.hash(seedPassword, 10);
 
   await prisma.user.upsert({
     where: { email: "admin@demo.com" },

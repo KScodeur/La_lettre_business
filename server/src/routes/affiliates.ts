@@ -31,9 +31,6 @@ affiliatesRouter.post("/", requireAuth, requireAdmin, async (req, res, next) => 
     const offer = await prisma.affiliateOffer.create({ data: payload });
     return res.status(201).json(offer);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -47,9 +44,6 @@ affiliatesRouter.patch("/:id", requireAuth, requireAdmin, async (req, res, next)
     });
     return res.json(offer);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { ApiError } from "../middleware/errors.js";
 
 export const promosRouter = Router();
 
@@ -34,9 +35,6 @@ promosRouter.post("/", requireAuth, requireAdmin, async (req, res, next) => {
     });
     return res.status(201).json(promo);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -53,9 +51,6 @@ promosRouter.patch("/:id", requireAuth, requireAdmin, async (req, res, next) => 
     });
     return res.json(promo);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });
@@ -74,19 +69,16 @@ promosRouter.post("/verify", async (req, res, next) => {
     const payload = z.object({ code: z.string().min(3) }).parse(req.body);
     const promo = await prisma.promoCode.findUnique({ where: { code: payload.code } });
     if (!promo || !promo.active) {
-      return res.status(404).json({ message: "Promo not found" });
+      throw new ApiError(404, "Promo not found");
     }
     if (promo.expirationDate && promo.expirationDate < new Date()) {
-      return res.status(400).json({ message: "Promo expired" });
+      throw new ApiError(400, "Promo expired");
     }
     if (promo.maxUses && promo.currentUses >= promo.maxUses) {
-      return res.status(400).json({ message: "Promo limit reached" });
+      throw new ApiError(400, "Promo limit reached");
     }
     return res.json(promo);
   } catch (error) {
-    if (error instanceof z.ZodError) {
-      return res.status(400).json({ message: "Invalid payload", issues: error.issues });
-    }
     return next(error);
   }
 });

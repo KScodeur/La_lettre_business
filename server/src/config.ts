@@ -1,11 +1,35 @@
+import dotenv from "dotenv";
 import { z } from "zod";
+
+dotenv.config();
 
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_SECRET: z.string().min(16),
   JWT_EXPIRES_IN: z.string().default("7d"),
   PORT: z.coerce.number().default(4000),
-  CORS_ORIGIN: z.string().default("*"),
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  LOG_LEVEL: z.string().default("info"),
+  COOKIE_SECURE: z.coerce.boolean().default(false),
+  COOKIE_NAME: z.string().default("auth_token"),
+  REDIS_URL: z.string().optional(),
+  SMTP_HOST: z.string().optional(),
+  SMTP_PORT: z.coerce.number().optional(),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().optional(),
+  NEWSLETTER_TEST_RECIPIENTS: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  SENTRY_DSN: z.string().optional(),
+  S3_BUCKET: z.string().optional(),
+  S3_REGION: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  ADMIN_ALERT_RECIPIENTS: z.string().optional(),
+  STRIPE_SECRET_KEY: z.string().min(1),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1),
+  STRIPE_SUCCESS_URL: z.string().url(),
+  STRIPE_CANCEL_URL: z.string().url(),
 });
 
 export const config = configSchema.parse({
@@ -14,4 +38,25 @@ export const config = configSchema.parse({
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN,
   PORT: process.env.PORT,
   CORS_ORIGIN: process.env.CORS_ORIGIN,
+  LOG_LEVEL: process.env.LOG_LEVEL,
+  COOKIE_SECURE: process.env.COOKIE_SECURE,
+  COOKIE_NAME: process.env.COOKIE_NAME,
+  REDIS_URL: process.env.REDIS_URL,
+  SMTP_HOST: process.env.SMTP_HOST,
+  SMTP_PORT: process.env.SMTP_PORT,
+  SMTP_USER: process.env.SMTP_USER,
+  SMTP_PASS: process.env.SMTP_PASS,
+  SMTP_FROM: process.env.SMTP_FROM,
+  NEWSLETTER_TEST_RECIPIENTS: process.env.NEWSLETTER_TEST_RECIPIENTS,
+  GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+  SENTRY_DSN: process.env.SENTRY_DSN,
+  S3_BUCKET: process.env.S3_BUCKET,
+  S3_REGION: process.env.S3_REGION,
+  S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+  S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+  ADMIN_ALERT_RECIPIENTS: process.env.ADMIN_ALERT_RECIPIENTS,
+  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+  STRIPE_SUCCESS_URL: process.env.STRIPE_SUCCESS_URL,
+  STRIPE_CANCEL_URL: process.env.STRIPE_CANCEL_URL,
 });

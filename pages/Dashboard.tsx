@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap } from 'lucide-react';
-import { mockDataService } from '../services/mockService';
+import { apiService } from '../services/apiService';
+import { notificationService } from '../services/notificationService';
 import { Ad, AdStatus, User } from '../types';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -44,6 +45,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [ads, setAds] = useState<Ad[]>([]);
   const [loading, setLoading] = useState(true);
+  const [overview, setOverview] = useState<null | { adsCount: number; publishedCount: number; pendingCount: number; totalClicks: number; avgCtr: number }>(null);
   const [showNotifBanner, setShowNotifBanner] = useState(false);
   const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
   
@@ -67,10 +69,13 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         setTimeout(() => setShowUpgradeSuccess(false), 5000);
     }
 
-    mockDataService.getAds().then((data) => {
-      setAds(data);
-      setLoading(false);
-    });
+    Promise.all([apiService.ads.list(), apiService.analytics.overview()])
+      .then(([data, stats]) => {
+        setAds(data);
+        setOverview(stats);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
 
     if ('Notification' in window && Notification.permission === 'default') {
       setShowNotifBanner(true);
@@ -78,10 +83,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   }, []);
 
   const enableNotifications = async () => {
-    const granted = await mockDataService.requestNotificationPermission();
+    const granted = await notificationService.requestPermission();
     if (granted) {
       setShowNotifBanner(false);
-      mockDataService.sendNotification("Notifications", "Active");
+      notificationService.send("Notifications", "Active");
     }
   };
 
@@ -93,7 +98,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const confirmDelete = async () => {
     if (!adToDelete) return;
     setIsDeleting(true);
-    await mockDataService.deleteAd(adToDelete);
+    await apiService.ads.remove(adToDelete);
     setAds(prev => prev.filter(ad => ad.id !== adToDelete));
     setIsDeleting(false);
     setDeleteModalOpen(false);
@@ -147,20 +152,20 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
         <StatCard 
           label={t('dash.kpi.active_campaigns')} 
-          value="3" 
+          value={overview?.publishedCount ?? 0} 
           sub={<span className="text-green-600 flex items-center"><TrendingUp className="w-4 h-4 mr-1"/> +1</span>}
           icon={TrendingUp}
           color="bg-indigo-50 text-primary"
         />
         <StatCard 
           label={t('dash.kpi.open_rate')} 
-          value="42%" 
+          value={`${Math.round((overview?.avgCtr ?? 0) * 100) / 100}%`} 
           icon={Eye}
           color="bg-emerald-50 text-emerald-600"
         />
         <StatCard 
           label={t('dash.kpi.clicks')} 
-          value="1,240" 
+          value={(overview?.totalClicks ?? 0).toLocaleString()} 
           sub={<span className="text-green-600 flex items-center"><TrendingUp className="w-4 h-4 mr-1"/> +12%</span>}
           icon={MousePointer}
           color="bg-blue-50 text-blue-600"
@@ -169,7 +174,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
            <div className="flex justify-between items-start mb-4">
               <div>
                   <p className="text-sm font-medium text-slate-300 uppercase tracking-wide">{t('dash.kpi.budget')}</p>
-                  <h3 className="text-3xl font-extrabold mt-1">294€</h3>
+                  <h3 className="text-3xl font-extrabold mt-1">--</h3>
               </div>
               <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center text-white">
                   <Wallet className="w-5 h-5" />
