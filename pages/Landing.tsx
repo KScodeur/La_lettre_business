@@ -44,9 +44,9 @@ const Landing = () => {
             <span>{t('app.name')}</span>
           </div>
           <nav className="hidden md:flex items-center gap-8 font-medium text-slate-600 text-sm">
-            <a href="#features" className="hover:text-primary transition">Fonctionnalités</a>
-            <a href="#process" className="hover:text-primary transition">Comment ça marche</a>
-            <a href="#pricing" className="hover:text-primary transition">Tarifs</a>
+            <a href="#features" className="hover:text-primary transition">{t('landing.nav.features')}</a>
+            <a href="#process" className="hover:text-primary transition">{t('landing.nav.process')}</a>
+            <a href="#pricing" className="hover:text-primary transition">{t('landing.nav.pricing')}</a>
           </nav>
           <div className="flex items-center gap-4">
              <LanguageSelector variant="minimal" />
@@ -138,7 +138,7 @@ const Landing = () => {
                           <div className="w-16 h-16 bg-white rounded-full shadow-lg flex items-center justify-center mx-auto mb-4 text-indigo-500">
                              <Play className="w-6 h-6 fill-indigo-500 ml-1" />
                           </div>
-                          <p className="text-sm font-bold text-slate-400">Voir la démonstration interactive</p>
+                          <p className="text-sm font-bold text-slate-400">{t('landing.demo_teaser')}</p>
                       </div>
                   </div>
                </div>
@@ -167,7 +167,7 @@ const Landing = () => {
         <div className="max-w-7xl mx-auto px-6">
            <div className="text-center mb-16 max-w-3xl mx-auto">
              <h2 className="text-3xl md:text-4xl font-extrabold text-slate-900 mb-4">{t('landing.steps.title')}</h2>
-             <p className="text-lg text-slate-500">Lancer une campagne n'a jamais été aussi simple. Aucune compétence technique requise.</p>
+             <p className="text-lg text-slate-500">{t('landing.steps.subtitle')}</p>
            </div>
 
            <div className="grid md:grid-cols-3 gap-12 relative">
@@ -233,14 +233,14 @@ const Landing = () => {
                     <div className="flex gap-3 mb-3">
                        <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0"><Sparkles className="w-4 h-4 text-primary"/></div>
                        <div className="flex-1">
-                          <div className="text-xs text-indigo-600 font-bold mb-1">IA en train d'écrire...</div>
+                          <div className="text-xs text-indigo-600 font-bold mb-1">{t('landing.features.ai.writing')}</div>
                           <div className="h-2 w-full bg-slate-200 rounded animate-pulse mb-1"></div>
                           <div className="h-2 w-2/3 bg-slate-200 rounded animate-pulse"></div>
                        </div>
                     </div>
                     <div className="flex gap-2 mt-2">
-                       <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-500">Ton: Professionnel</span>
-                       <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-500">Format: Court</span>
+                       <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-500">{t('landing.features.ai.tone')}</span>
+                       <span className="text-[10px] bg-white border border-slate-200 px-2 py-1 rounded-md text-slate-500">{t('landing.features.ai.format')}</span>
                     </div>
                   </div>
                </div>
@@ -296,13 +296,13 @@ const Landing = () => {
                         <CheckCircle className="w-6 h-6 text-green-600" />
                      </div>
                      <div>
-                        <div className="font-bold text-slate-900">Protection Active</div>
-                        <div className="text-xs text-slate-500">Dernier scan : Il y a 2 min</div>
+                        <div className="font-bold text-slate-900">{t('landing.security.active_title')}</div>
+                        <div className="text-xs text-slate-500">{t('landing.security.active_subtitle')}</div>
                      </div>
                   </div>
                   <div className="space-y-3">
-                     <div className="flex justify-between text-sm text-slate-600 w-64 border-b border-slate-50 pb-2"><span>Chiffrement</span> <span className="font-bold text-slate-900">AES-256</span></div>
-                     <div className="flex justify-between text-sm text-slate-600 w-64"><span>Conformité</span> <span className="font-bold text-indigo-600">RGPD EU</span></div>
+                     <div className="flex justify-between text-sm text-slate-600 w-64 border-b border-slate-50 pb-2"><span>{t('landing.security.encryption')}</span> <span className="font-bold text-slate-900">AES-256</span></div>
+                     <div className="flex justify-between text-sm text-slate-600 w-64"><span>{t('landing.security.compliance')}</span> <span className="font-bold text-indigo-600">{t('landing.security.compliance_value')}</span></div>
                   </div>
                </div>
             </div>
@@ -348,7 +348,7 @@ const Landing = () => {
                     {t('nav.start')}
                 </button>
                 <button className="px-10 py-5 bg-white text-slate-900 border border-slate-200 rounded-2xl font-bold text-lg hover:bg-slate-50 transition">
-                    Contacter l'équipe
+                    {t('landing.cta.contact')}
                 </button>
               </div>
           </div>
@@ -361,33 +361,33 @@ const Landing = () => {
       <footer className="bg-white text-slate-500 py-12 border-t border-slate-100">
         <div className="max-w-7xl mx-auto px-6 grid md:grid-cols-4 gap-8 mb-12">
            <div className="col-span-1 md:col-span-2">
-              <div className="flex items-center gap-2 font-extrabold text-xl text-slate-900 mb-4">
-                <Send className="text-primary w-6 h-6" />
-                <span>{t('app.name')}</span>
-              </div>
-              <p className="max-w-xs text-sm">La première plateforme de marketing local B2B propulsée par l'Intelligence Artificielle.</p>
+           <div className="flex items-center gap-2 font-extrabold text-xl text-slate-900 mb-4">
+             <Send className="text-primary w-6 h-6" />
+             <span>{t('app.name')}</span>
            </div>
-           <div>
-               <h4 className="font-bold text-slate-900 mb-4">Produit</h4>
-               <ul className="space-y-2 text-sm">
-                   <li><a href="#" className="hover:text-primary">Fonctionnalités</a></li>
-                   <li><a href="#" className="hover:text-primary">Tarifs</a></li>
-                   <li><a href="#" className="hover:text-primary">Témoignages</a></li>
-               </ul>
-           </div>
-           <div>
-               <h4 className="font-bold text-slate-900 mb-4">Légal</h4>
-               <ul className="space-y-2 text-sm">
-                   <li><a href="#" className="hover:text-primary">Mentions légales</a></li>
-                   <li><a href="#" className="hover:text-primary">Confidentialité</a></li>
-                   <li><a href="#" className="hover:text-primary">CGV</a></li>
-               </ul>
-           </div>
+           <p className="max-w-xs text-sm">{t('landing.footer.tagline')}</p>
+          </div>
+          <div>
+              <h4 className="font-bold text-slate-900 mb-4">{t('landing.footer.product')}</h4>
+              <ul className="space-y-2 text-sm">
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.features')}</a></li>
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.pricing')}</a></li>
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.testimonials')}</a></li>
+              </ul>
+          </div>
+          <div>
+              <h4 className="font-bold text-slate-900 mb-4">{t('landing.footer.legal')}</h4>
+              <ul className="space-y-2 text-sm">
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.legal_mentions')}</a></li>
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.privacy')}</a></li>
+                  <li><a href="#" className="hover:text-primary">{t('landing.footer.terms')}</a></li>
+              </ul>
+          </div>
         </div>
         <div className="max-w-7xl mx-auto px-6 pt-8 border-t border-slate-100 flex flex-col md:flex-row justify-between items-center text-xs">
-           <p>&copy; 2024 Business Letter 2.0. All rights reserved.</p>
+           <p>{t('landing.footer.copyright')}</p>
            <div className="flex gap-4 mt-4 md:mt-0">
-              <span>Made with ❤️ in Paris</span>
+              <span>{t('landing.footer.made_with')}</span>
            </div>
         </div>
       </footer>

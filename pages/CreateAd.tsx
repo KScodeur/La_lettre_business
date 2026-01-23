@@ -1,5 +1,5 @@
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { 
   Wand2, 
   Image as ImageIcon, 
@@ -20,9 +20,10 @@ import {
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { aiService } from '../services/aiService';
-import { useNavigate } from 'react-router-dom';
-import { User } from '../types';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { Ad, User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
+import AdPreview from '../components/AdPreview';
 
 const cn = (...classes: string[]) => classes.filter(Boolean).join(' ');
 
@@ -44,7 +45,10 @@ interface CreateAdProps {
 
 const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLanguage();
+  const editAd = (location.state as { editAd?: Ad } | null)?.editAd;
+  const isEditing = Boolean(editAd?.id);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadingAI, setLoadingAI] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -76,6 +80,30 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const [generatedVariants, setGeneratedVariants] = useState<any[]>([]);
 
   const currencies: Record<string, string> = { 'France': '€', 'USA': '$', 'UK': '£', 'Suisse': 'CHF' };
+
+  useEffect(() => {
+    if (!editAd) return;
+    const departments = editAd.department
+      ? editAd.department.split(',').map((value) => value.trim()).filter(Boolean)
+      : [];
+    const country = editAd.country || 'France';
+    const currency = currencies[country] || '€';
+    setCampaignType(departments.length > 1 ? 'network' : 'spot');
+    setFormData((prev) => ({
+      ...prev,
+      campaignName: editAd.title || prev.campaignName,
+      title: editAd.title || '',
+      body: editAd.body || '',
+      country,
+      selectedDepartments: departments.length > 0 ? departments : prev.selectedDepartments,
+      sector: editAd.sector || prev.sector,
+      price: prev.price,
+      currency,
+      cta: editAd.ctaText || prev.cta,
+      targetUrl: editAd.targetUrl || '',
+      imageUrl: editAd.imageUrl || editAd.image || '',
+    }));
+  }, [editAd]);
 
   const estimatedAudience = useMemo(() => {
     return formData.selectedDepartments.reduce((acc, code) => {
@@ -150,8 +178,8 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   };
 
   const handleSubmit = async () => {
-     if (!formData.title || !formData.price) {
-        alert("Veuillez remplir au moins le titre et le prix.");
+     if (!formData.title || !formData.body || !formData.sector) {
+        alert("Veuillez remplir le titre, le texte et le secteur.");
         return;
      }
 
@@ -160,26 +188,53 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
         return;
      }
 
-     if (!user || user.credits <= 0) {
-        navigate('/pricing');
+     if (!isEditing && (!user || user.credits <= 0)) {
+        navigate('/pricing', { state: { returnTo: `${location.pathname}${location.search}` } });
         return;
      }
 
      setIsPublishing(true);
 
-     try {
-       let imageUrl = formData.imageUrl;
-       if (imageUrl && imageUrl.startsWith('data:')) {
-         const upload = await apiService.uploads.uploadDataUrl(imageUrl);
-         imageUrl = upload.url;
-       }
-       const created = await apiService.ads.create({
-         ...formData,
-         imageUrl,
-         department: formData.selectedDepartments.join(', '),
-         startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
-         endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
-       });
+      try {
+        let imageUrl = formData.imageUrl;
+        if (imageUrl && imageUrl.startsWith('data:')) {
+          const upload = await apiService.uploads.uploadDataUrl(imageUrl);
+          imageUrl = upload.url;
+        }
+        const trimmedTargetUrl = formData.targetUrl.trim();
+        const trimmedCta = formData.cta.trim();
+        const trimmedCountry = formData.country.trim();
+        if (isEditing && editAd) {
+          await apiService.ads.update(editAd.id, {
+            title: formData.title,
+            body: formData.body,
+            department: formData.selectedDepartments.join(', '),
+            sector: formData.sector,
+            country: trimmedCountry || undefined,
+            ctaText: trimmedCta || undefined,
+            targetUrl: trimmedTargetUrl || undefined,
+            imageUrl,
+            startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
+            endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
+          });
+          navigate('/ads');
+          return;
+        }
+        if (!formData.price) {
+          alert("Veuillez remplir le prix.");
+          setIsPublishing(false);
+          return;
+        }
+        const created = await apiService.ads.create({
+          ...formData,
+          imageUrl,
+          ctaText: trimmedCta || undefined,
+          targetUrl: trimmedTargetUrl || undefined,
+          country: trimmedCountry || undefined,
+          department: formData.selectedDepartments.join(', '),
+          startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
+          endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
+        });
        if (user) {
          onUpdateUser({ ...user, credits: Math.max(0, user.credits - 1) });
        }
@@ -193,6 +248,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   };
 
   const hasCredits = user && user.credits > 0;
+  const canPublish = isEditing || hasCredits;
 
   return (
     <div className="flex flex-col xl:flex-row h-[calc(100vh-80px)] -m-6 bg-slate-50 relative">
@@ -203,8 +259,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
         {/* Header */}
         <div className="flex justify-between items-center mb-8">
             <div>
-                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">{t('create.title')}</h2>
-                <p className="text-slate-500 text-sm">{t('create.subtitle')}</p>
+                <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                  {isEditing ? "Modifier l'annonce" : t('create.title')}
+                </h2>
+                <p className="text-slate-500 text-sm">
+                  {isEditing ? "Mettez a jour votre annonce existante." : t('create.subtitle')}
+                </p>
             </div>
             <div className="flex items-center gap-4">
                  <div className="bg-indigo-50 px-3 py-1.5 rounded-lg flex items-center gap-2 border border-indigo-100">
@@ -285,6 +345,20 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                 </div>
 
                 <div>
+                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">{t('create.label.sector')}</label>
+                    <select 
+                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
+                        value={formData.sector}
+                        onChange={e => setFormData({...formData, sector: e.target.value})}
+                    >
+                        <option value="Immobilier">Immobilier & Construction</option>
+                        <option value="Tech / Logiciel">SaaS & Tech</option>
+                        <option value="Services">Services</option>
+                        <option value="Retail">Commerce & Retail</option>
+                    </select>
+                </div>
+
+                <div className="md:col-span-2">
                     <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">
                       {t('create.label.zone')}
                     </label>
@@ -296,7 +370,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                         <option value="" disabled>Select...</option>
                         {DEPARTMENTS_DATA.map(dept => (
                           <option key={dept.code} value={dept.code}>
-                            {dept.code} - {dept.name} ({new Intl.NumberFormat('fr-FR').format(dept.count)})
+                            {dept.code} - {dept.name} ({new Intl.NumberFormat('fr-FR').format(dept.count)} pro)
                           </option>
                         ))}
                     </select>
@@ -308,7 +382,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                        const dept = DEPARTMENTS_DATA.find(d => d.code === code);
                        return (
                          <div key={code} className="bg-indigo-100 text-primary px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1 animate-fade-in">
-                            {code} - {dept?.name}
+                            {code} - {dept?.name} ({dept ? new Intl.NumberFormat('fr-FR').format(dept.count) : '0'} pro)
                             <button onClick={() => removeDepartment(code)} className="hover:text-indigo-800"><X className="w-3 h-3"/></button>
                          </div>
                        );
@@ -328,19 +402,6 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                    </div>
                 </div>
 
-                <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1.5">{t('create.label.sector')}</label>
-                    <select 
-                        className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none"
-                        value={formData.sector}
-                        onChange={e => setFormData({...formData, sector: e.target.value})}
-                    >
-                        <option value="Immobilier">Immobilier & Construction</option>
-                        <option value="Tech / Logiciel">SaaS & Tech</option>
-                        <option value="Services">Services</option>
-                        <option value="Retail">Commerce & Retail</option>
-                    </select>
-                </div>
             </div>
           </section>
 
@@ -553,17 +614,17 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                 {t('common.cancel')}
              </button>
              
-             {hasCredits ? (
+             {canPublish ? (
                <button 
                 onClick={handleSubmit} 
                 disabled={isPublishing}
                 className="px-8 py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 shadow-xl shadow-slate-900/10 flex items-center gap-2 transform hover:-translate-y-1 transition disabled:opacity-70"
                >
-                  {isPublishing ? <Loader2 className="w-4 h-4 animate-spin"/> : t('create.btn.publish')}
+                  {isPublishing ? <Loader2 className="w-4 h-4 animate-spin"/> : (isEditing ? "Mettre a jour" : t('create.btn.publish'))}
                </button>
              ) : (
                <button 
-                onClick={() => navigate('/pricing')} 
+                onClick={() => navigate('/pricing', { state: { returnTo: `${location.pathname}${location.search}` } })} 
                 className="px-8 py-3 bg-primary text-white rounded-xl font-bold hover:bg-primary-hover shadow-xl shadow-indigo-500/20 flex items-center gap-2 transform hover:-translate-y-1 transition"
                >
                   {t('nav.buy_pack')}
@@ -581,70 +642,17 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                 <h3 className="font-bold text-slate-500 uppercase text-xs tracking-wider">Live Preview</h3>
             </div>
 
-            {/* PREVIEW CONTAINER */}
-            <div className={cn(
-                "bg-white rounded-[2rem] shadow-2xl border-4 border-slate-900 overflow-hidden transition-all duration-500 mx-auto",
-                deviceMode === 'mobile' ? "w-[375px] min-h-[667px]" : "w-[600px] min-h-[400px] rounded-xl"
-            )}>
-                {/* Visual Preview logic (same as before but simplified for length) */}
-                <div className="bg-slate-50 h-full overflow-y-auto pb-10">
-                        {/* Fake Header */}
-                        <div className="bg-white p-4 border-b border-slate-200 flex justify-between items-center mb-4">
-                            <span className="font-bold text-indigo-600">BusinessFeed</span>
-                            <div className="w-8 h-8 bg-slate-200 rounded-full"></div>
-                        </div>
-
-                        {/* THE AD CARD */}
-                        <div className="bg-white mb-4 border-y border-slate-200">
-                            {/* Card Header */}
-                            <div className="p-4 flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white font-bold">
-                                    {formData.campaignName ? formData.campaignName.charAt(0) : 'B'}
-                                </div>
-                                <div>
-                                    <h4 className="font-bold text-slate-900 text-sm leading-none">{formData.campaignName || 'Votre Entreprise'}</h4>
-                                    <p className="text-xs text-slate-500 mt-1">Sponsored • <Globe className="w-3 h-3 inline"/> {formData.country}</p>
-                                </div>
-                            </div>
-
-                            {/* Card Text */}
-                            <div className="px-4 pb-3">
-                                <p className="text-sm text-slate-800 whitespace-pre-line">
-                                    {formData.body || "Ad text will appear here."}
-                                </p>
-                            </div>
-
-                            {/* Card Image */}
-                            <div className="relative bg-slate-100 aspect-[1.91/1] overflow-hidden group cursor-pointer">
-                                {formData.imageUrl ? (
-                                    <img src={formData.imageUrl} alt="Ad Creative" className="w-full h-full object-cover transition duration-700 group-hover:scale-105" />
-                                ) : (
-                                    <div className="flex flex-col items-center justify-center h-full text-slate-300">
-                                        <ImageIcon className="w-12 h-12 mb-2" />
-                                    </div>
-                                )}
-                                
-                                {/* Price Tag Overlay */}
-                                {formData.price && (
-                                    <div className="absolute bottom-4 left-4 bg-slate-900/90 backdrop-blur text-white px-3 py-1.5 rounded-lg font-bold text-sm shadow-lg flex items-center gap-1">
-                                        <span>{formData.price}</span>
-                                        <span className="text-xs text-slate-300">{formData.currency}</span>
-                                    </div>
-                                )}
-                            </div>
-
-                            {/* Card Footer (CTA) */}
-                            <div className="p-4 bg-slate-50 flex justify-between items-center border-t border-slate-100">
-                                <div className="text-xs text-slate-500 uppercase tracking-wide font-bold truncate max-w-[200px]">
-                                    {formData.targetUrl ? new URL(formData.targetUrl).hostname : 'business-letter.com'}
-                                </div>
-                                <button className="bg-slate-200 hover:bg-slate-300 text-slate-800 px-4 py-2 rounded-lg text-sm font-bold transition">
-                                    {formData.cta}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-            </div>
+            <AdPreview
+              campaignName={formData.campaignName}
+              body={formData.body}
+              imageUrl={formData.imageUrl}
+              price={formData.price}
+              currency={formData.currency}
+              cta={formData.cta}
+              targetUrl={formData.targetUrl}
+              country={formData.country}
+              deviceMode={deviceMode}
+            />
         </div>
       </div>
     </div>

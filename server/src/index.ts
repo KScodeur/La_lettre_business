@@ -1,8 +1,3 @@
-import dotenv from "dotenv";
-import path from "path";
-
-dotenv.config({ path: path.resolve(process.cwd(), ".env") });
-
 import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { prisma } from "./db/prisma.js";
@@ -19,7 +14,7 @@ if (config.SENTRY_DSN) {
 }
 
 const server = app.listen(config.PORT, () => {
-  console.log(`API listening on http://localhost:${config.PORT}`);
+  // console.log(`API listening on http://localhost:${config.PORT}`);
 });
 
 let workerConnection: { quit: () => Promise<void> } | null = null;
@@ -31,7 +26,7 @@ if (config.REDIS_URL) {
 }
 
 const shutdown = async (signal: string) => {
-  console.log(`Received ${signal}, shutting down...`);
+//  console.log(`Received ${signal}, shutting down...`);
   server.close(async () => {
     if (workerClose) {
       await workerClose.close();

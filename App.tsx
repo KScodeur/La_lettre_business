@@ -26,6 +26,7 @@ interface ProtectedRouteProps {
 
 const ProtectedRoute = ({ user, children, onLogout }: ProtectedRouteProps) => {
   if (!user) return <Navigate to="/login" replace />;
+  if (user.role === UserRole.ADMIN) return <Navigate to="/admin/overview" replace />;
   return <Layout user={user} onLogout={onLogout}>{children}</Layout>;
 };
 

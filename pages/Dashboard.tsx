@@ -1,12 +1,13 @@
 
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap } from 'lucide-react';
+import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { notificationService } from '../services/notificationService';
 import { Ad, AdStatus, User } from '../types';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
+import AdPreview from '../components/AdPreview';
 
 const data = [
   { name: 'Lun', clicks: 40 },
@@ -41,6 +42,7 @@ interface DashboardProps {
 
 const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [ads, setAds] = useState<Ad[]>([]);
@@ -61,6 +63,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [adToDelete, setAdToDelete] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [viewAd, setViewAd] = useState<Ad | null>(null);
 
   useEffect(() => {
     if (searchParams.get('upgraded') === 'true') {
@@ -105,6 +108,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     setAdToDelete(null);
   };
 
+  const openEdit = (ad: Ad) => {
+    navigate('/create', { state: { editAd: ad } });
+  };
+
   const getStatusStyle = (status: AdStatus) => {
     switch (status) {
       case AdStatus.PUBLISHED: return 'bg-green-50 text-green-700 border-green-200';
@@ -139,7 +146,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                     <Zap className="w-6 h-6 fill-amber-500" />
                 </div>
                 <div>
-                    <h3 className="font-bold text-amber-900 text-lg">Premium Boost Active! 🚀</h3>
+                    <h3 className="font-bold text-amber-900 text-lg">Premium Boost Active! ÃƒÂ°Ã…Â¸Ã…Â¡Ã¢â€šÂ¬</h3>
                 </div>
             </div>
             <button onClick={() => setShowUpgradeSuccess(false)} className="text-amber-400 hover:text-amber-600">
@@ -314,8 +321,23 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                               <td className="px-6 py-4 text-right">
                                   <div className="flex justify-end gap-2">
                                     <button 
+                                        onClick={() => setViewAd(ad)}
+                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                                        title="Voir"
+                                    >
+                                        <Eye className="w-4 h-4" />
+                                    </button>
+                                    <button 
+                                        onClick={() => openEdit(ad)}
+                                        className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
+                                        title="Modifier"
+                                    >
+                                        <Pencil className="w-4 h-4" />
+                                    </button>
+                                    <button 
                                         onClick={() => openDeleteModal(ad.id)}
                                         className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                                        title="Supprimer"
                                     >
                                         <Trash2 className="w-4 h-4" />
                                     </button>
@@ -360,7 +382,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
               </div>
               
               <button 
-                onClick={() => navigate('/pricing')}
+                onClick={() => navigate('/pricing', { state: { returnTo: `${location.pathname}${location.search}` } })}
                 className="w-full py-3 bg-white text-indigo-900 rounded-xl font-bold hover:bg-indigo-50 transition shadow-lg flex items-center justify-center gap-2 group-hover:scale-[1.02] transform duration-200"
               >
                    {t('nav.buy_pack')}
@@ -437,6 +459,34 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                     </button>
                 </div>
             </div>
+        </div>
+      )}
+
+      {/* View Modal */}
+      {viewAd && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity" onClick={() => setViewAd(null)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6 transform transition-all scale-100" onClick={e => e.stopPropagation()}>
+            <div className="flex justify-between items-start mb-4">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900">Annonce</h3>
+                <p className="text-sm text-slate-500">{viewAd.title}</p>
+              </div>
+              <button onClick={() => setViewAd(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <AdPreview
+                campaignName={viewAd.title}
+                body={viewAd.body}
+                imageUrl={viewAd.imageUrl || viewAd.image}
+                cta={viewAd.ctaText || 'En savoir plus'}
+                targetUrl={viewAd.targetUrl}
+                country={viewAd.country || 'France'}
+                deviceMode="mobile"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

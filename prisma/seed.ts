@@ -19,6 +19,21 @@ const main = async () => {
     },
   });
 
+  const clientPassword = process.env.SEED_CLIENT_PASSWORD || "Client123!";
+  const clientPasswordHash = await bcrypt.hash(clientPassword, 10);
+
+  await prisma.user.upsert({
+    where: { email: "client@demo.com" },
+    update: {},
+    create: {
+      email: "client@demo.com",
+      name: "Client Demo",
+      passwordHash: clientPasswordHash,
+      role: UserRole.ADVERTISER,
+      credits: 50,
+    },
+  });
+
   const packs = [
     {
       name: "À l'unité",

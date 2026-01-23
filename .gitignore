@@ -13,6 +13,8 @@ dist-ssr
 *.local
 .env
 server/.env
+server/.env.*
+
 server/uploads
 uploads
 

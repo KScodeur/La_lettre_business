@@ -67,7 +67,7 @@ export const createApp = () => {
           styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
           fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
           imgSrc: ["'self'", "data:", "blob:"],
-          connectSrc: ["'self'"],
+          connectSrc: ["'self'", "http://localhost:*"],
         },
       },
     }),
@@ -100,8 +100,8 @@ export const createApp = () => {
   const csrfProtection = csurf({
     cookie: {
       httpOnly: true,
-      sameSite: "none",
-      secure: false, // Disable secure for proxy scenarios
+      sameSite: "lax",
+      secure: config.COOKIE_SECURE,
     },
   });
   app.use((req, res, next) => {

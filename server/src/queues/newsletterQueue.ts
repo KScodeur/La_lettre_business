@@ -10,7 +10,7 @@ const createConnection = () => {
   if (!config.REDIS_URL) {
     throw new Error("REDIS_URL is not configured");
   }
-  return new IORedis(config.REDIS_URL);
+  return new IORedis(config.REDIS_URL, { maxRetriesPerRequest: null });
 };
 
 export const createNewsletterQueue = () => {

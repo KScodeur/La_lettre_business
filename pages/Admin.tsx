@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { 
   Shield, 
@@ -136,6 +136,7 @@ const Admin = () => {
   const [inventoryPeriod, setInventoryPeriod] = useState<'next_week' | 'next_month'>('next_week');
   const [packs, setPacks] = useState<Pack[]>([]);
   const [promos, setPromos] = useState<PromoCode[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   
   const [newsletterConfigs, setNewsletterConfigs] = useState<NewsletterConfig[]>([]);
   const [affiliates, setAffiliates] = useState<AffiliateOffer[]>([]);
@@ -157,73 +158,89 @@ const Admin = () => {
   const [promoForm, setPromoForm] = useState<Partial<PromoCode>>({ code: '', type: PromoType.PERCENT, value: 10, maxUses: undefined, expirationDate: undefined, active: true, currentUses: 0 });
   const [affiliateForm, setAffiliateForm] = useState<Partial<AffiliateOffer>>({ title: '', body: '', ctaText: '', targetUrl: '', countries: ['All'], active: true, priority: 5 });
 
+  const resetPackForm = () => {
+      setEditingPack(null);
+      setPackForm({ name: '', price: 0, credits: 1, description: '', features: [], isPopular: false });
+  };
+
+  const resetPromoForm = () => {
+      setPromoForm({ code: '', type: PromoType.PERCENT, value: 10, maxUses: undefined, expirationDate: undefined, active: true, currentUses: 0 });
+  };
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [u, p, pr, nc, aff, adList, txs] = await Promise.all([
+          apiService.users.list(),
+          apiService.packs.list(),
+          apiService.promos.list(),
+          apiService.newsletters.configs(),
+          apiService.affiliates.list(),
+          apiService.admin.listAds(),
+          apiService.admin.listTransactions()
+      ]);
+      setUsers(u);
+      setTopClients([]);
+      setAds(adList.map((ad: any) => ({
+        id: ad.id,
+        title: ad.title,
+        body: ad.body,
+        department: ad.department,
+        sector: ad.sector,
+        status: ad.status,
+        clicks: ad.clicks,
+        ctr: ad.ctr,
+        date: ad.createdAt,
+        image: ad.imageUrl,
+        ctaText: ad.ctaText,
+        country: ad.country,
+        dailyClicks: ad.dailyClicks ?? [],
+        isPremium: ad.isPremium,
+        userEmail: ad.user?.email,
+        targetUrl: ad.targetUrl
+      })));
+      setTransactions(
+        txs.map((tx: any) => ({
+          id: tx.id,
+          userEmail: tx.user?.email ?? 'unknown',
+          amount: tx.amount,
+          credits: tx.credits,
+          date: new Date(tx.createdAt).toLocaleDateString('fr-FR'),
+          status: tx.status,
+          packName: tx.pack?.name ?? 'N/A'
+        }))
+      );
+      setInventory([]);
+      setPacks(p.map(pack => ({
+        ...pack,
+        features: pack.features.map(feature => feature.label)
+      })));
+      setPromos(pr);
+      setNewsletterConfigs(nc);
+      setAffiliates(aff);
+    } catch (error) {
+      setLoadError('Chargement impossible. Verifiez la connexion ou le serveur.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const loadData = async () => {
-        setLoading(true);
-        const [u, p, pr, nc, aff, adList, txs] = await Promise.all([
-            apiService.users.list(),
-            apiService.packs.list(),
-            apiService.promos.list(),
-            apiService.newsletters.configs(),
-            apiService.affiliates.list(),
-            apiService.admin.listAds(),
-            apiService.admin.listTransactions()
-        ]);
-        setUsers(u);
-        setTopClients([]);
-        setAds(adList.map((ad: any) => ({
-          id: ad.id,
-          title: ad.title,
-          body: ad.body,
-          department: ad.department,
-          sector: ad.sector,
-          status: ad.status,
-          clicks: ad.clicks,
-          ctr: ad.ctr,
-          date: ad.createdAt,
-          image: ad.imageUrl,
-          ctaText: ad.ctaText,
-          country: ad.country,
-          dailyClicks: ad.dailyClicks ?? [],
-          isPremium: ad.isPremium,
-          userEmail: ad.user?.email,
-          targetUrl: ad.targetUrl
-        })));
-        setTransactions(
-          txs.map((tx: any) => ({
-            id: tx.id,
-            userEmail: tx.user?.email ?? 'unknown',
-            amount: tx.amount,
-            credits: tx.credits,
-            date: new Date(tx.createdAt).toLocaleDateString('fr-FR'),
-            status: tx.status,
-            packName: tx.pack?.name ?? 'N/A'
-          }))
-        );
-        setInventory([]);
-        setPacks(p.map(pack => ({
-          ...pack,
-          features: pack.features.map(feature => feature.label)
-        })));
-        setPromos(pr);
-        setNewsletterConfigs(nc);
-        setAffiliates(aff);
-        setLoading(false);
-    };
     loadData();
-  }, [inventoryPeriod]);
+  }, [inventoryPeriod, loadData]);
 
   const pendingAds = ads.filter(ad => ad.status === AdStatus.PENDING);
 
   // --- ACTIONS ---
 
-  const handleModeration = async (status: AdStatus) => {
-    if (!selectedAd) return;
+  const handleModeration = async (status: AdStatus, ad?: Ad) => {
+    const target = ad ?? selectedAd;
+    if (!target) return;
     setActionLoading(true);
     try {
-      const updated = await apiService.admin.updateAdStatus(selectedAd.id, status);
-      setAds(ads.map(a => a.id === selectedAd.id ? { ...a, status: (updated as any).status } : a));
+      const updated = await apiService.admin.updateAdStatus(target.id, status);
+      setAds(ads.map(a => a.id === target.id ? { ...a, status: (updated as any).status } : a));
       setSelectedAd(null);
     } finally {
       setActionLoading(false);
@@ -256,7 +273,7 @@ const Admin = () => {
       };
       setPacks(prev => editingPack ? prev.map(p => p.id === editingPack.id ? newPack : p) : [...prev, newPack]);
       setPackModalOpen(false);
-      setEditingPack(null);
+      resetPackForm();
       setActionLoading(false);
   };
 
@@ -275,11 +292,12 @@ const Admin = () => {
           maxUses: promoForm.maxUses ? Number(promoForm.maxUses) : undefined,
           currentUses: 0,
           expirationDate: promoForm.expirationDate,
-          active: promoForm.active || true
+          active: promoForm.active ?? true
       };
       const saved = await apiService.promos.save(newPromo);
       setPromos(prev => [...prev, saved]);
       setPromoModalOpen(false);
+      resetPromoForm();
       setActionLoading(false);
   };
 
@@ -333,6 +351,22 @@ const Admin = () => {
   };
 
   if (loading) return <div className="flex h-96 items-center justify-center"><Loader2 className="w-10 h-10 animate-spin text-indigo-600"/></div>;
+  if (loadError) {
+    return (
+      <div className="flex h-96 items-center justify-center">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center shadow-sm max-w-md">
+          <div className="mx-auto mb-3 w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <p className="font-bold text-slate-900 mb-1">Erreur de chargement</p>
+          <p className="text-sm text-slate-500 mb-4">{loadError}</p>
+          <button onClick={loadData} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800">
+            Reessayer
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 pb-20">
@@ -836,6 +870,403 @@ const Admin = () => {
                               </div>
                           )}
                       </div>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* --- OFFERS TAB --- */}
+      {activeTab === 'offers' && (
+          <div className="space-y-8 animate-fade-in">
+              <div className="grid lg:grid-cols-2 gap-8">
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                      <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+                          <div>
+                              <h2 className="text-xl font-bold text-slate-900">Packs</h2>
+                              <p className="text-sm text-slate-500">Gestion des offres de credits.</p>
+                          </div>
+                          {editingPack && <span className="text-xs font-bold text-amber-600">Edition en cours</span>}
+                      </div>
+                      <div className="p-6 border-b border-slate-100 space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                              <input
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Nom du pack"
+                                value={packForm.name || ''}
+                                onChange={(e) => setPackForm(prev => ({ ...prev, name: e.target.value }))}
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Prix (EUR)"
+                                value={packForm.price ?? 0}
+                                onChange={(e) => setPackForm(prev => ({ ...prev, price: Number(e.target.value) }))}
+                              />
+                              <input
+                                type="number"
+                                min="1"
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Credits"
+                                value={packForm.credits ?? 1}
+                                onChange={(e) => setPackForm(prev => ({ ...prev, credits: Number(e.target.value) }))}
+                              />
+                              <input
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Description courte"
+                                value={packForm.description || ''}
+                                onChange={(e) => setPackForm(prev => ({ ...prev, description: e.target.value }))}
+                              />
+                          </div>
+                          <input
+                            className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                            placeholder="Features (separees par des virgules)"
+                            value={(packForm.features || []).join(', ')}
+                            onChange={(e) => {
+                              const features = e.target.value.split(',').map(feature => feature.trim()).filter(Boolean);
+                              setPackForm(prev => ({ ...prev, features }));
+                            }}
+                          />
+                          <label className="flex items-center gap-2 text-sm text-slate-600">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(packForm.isPopular)}
+                                onChange={(e) => setPackForm(prev => ({ ...prev, isPopular: e.target.checked }))}
+                              />
+                              Marquer comme populaire
+                          </label>
+                          <div className="flex gap-3">
+                              <button
+                                onClick={handleSavePack}
+                                disabled={actionLoading}
+                                className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-70"
+                              >
+                                {editingPack ? 'Mettre a jour' : 'Ajouter le pack'}
+                              </button>
+                              {editingPack && (
+                                <button
+                                  onClick={resetPackForm}
+                                  className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50"
+                                >
+                                  Annuler
+                                </button>
+                              )}
+                          </div>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                          {packs.length > 0 ? packs.map(pack => (
+                              <div key={pack.id} className="p-4 flex items-start justify-between hover:bg-slate-50/50">
+                                  <div>
+                                      <div className="flex items-center gap-2">
+                                          <p className="font-bold text-slate-900 text-sm">{pack.name}</p>
+                                          {pack.isPopular && (
+                                            <span className="text-[10px] uppercase font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded">Populaire</span>
+                                          )}
+                                      </div>
+                                      <p className="text-xs text-slate-500">{pack.description}</p>
+                                      <p className="text-xs text-slate-400 mt-1">
+                                          {pack.credits} credits • {pack.price} EUR
+                                      </p>
+                                      <div className="flex flex-wrap gap-2 mt-2">
+                                          {pack.features.map((feature, i) => (
+                                              <span key={`${pack.id}-${i}`} className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded">
+                                                  {feature}
+                                              </span>
+                                          ))}
+                                      </div>
+                                  </div>
+                                  <div className="flex gap-2">
+                                      <button
+                                        onClick={() => {
+                                          setEditingPack(pack);
+                                          setPackForm({ ...pack });
+                                        }}
+                                        className="p-2 text-slate-500 hover:text-indigo-600"
+                                      >
+                                        <Edit className="w-4 h-4" />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeletePack(pack.id)}
+                                        className="p-2 text-slate-500 hover:text-red-600"
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                  </div>
+                              </div>
+                          )) : (
+                              <div className="p-6 text-sm text-slate-500">Aucun pack disponible.</div>
+                          )}
+                      </div>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                      <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+                          <h2 className="text-xl font-bold text-slate-900">Codes promo</h2>
+                          <p className="text-sm text-slate-500">Creer et gerer les promotions.</p>
+                      </div>
+                      <div className="p-6 border-b border-slate-100 space-y-4">
+                          <div className="grid md:grid-cols-2 gap-4">
+                              <input
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Code"
+                                value={promoForm.code || ''}
+                                onChange={(e) => setPromoForm(prev => ({ ...prev, code: e.target.value }))}
+                              />
+                              <select
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                value={promoForm.type || PromoType.PERCENT}
+                                onChange={(e) => setPromoForm(prev => ({ ...prev, type: e.target.value as PromoType }))}
+                              >
+                                  <option value={PromoType.PERCENT}>Pourcentage</option>
+                                  <option value={PromoType.FIXED}>Montant fixe</option>
+                                  <option value={PromoType.CREDIT_BONUS}>Bonus credits</option>
+                              </select>
+                              <input
+                                type="number"
+                                min="0"
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Valeur"
+                                value={promoForm.value ?? 0}
+                                onChange={(e) => setPromoForm(prev => ({ ...prev, value: Number(e.target.value) }))}
+                              />
+                              <input
+                                type="number"
+                                min="0"
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                placeholder="Max utilisations"
+                                value={promoForm.maxUses ?? ''}
+                                onChange={(e) => setPromoForm(prev => ({ ...prev, maxUses: e.target.value ? Number(e.target.value) : undefined }))}
+                              />
+                              <input
+                                type="date"
+                                className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                                value={promoForm.expirationDate || ''}
+                                onChange={(e) => setPromoForm(prev => ({ ...prev, expirationDate: e.target.value }))}
+                              />
+                              <label className="flex items-center gap-2 text-sm text-slate-600">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(promoForm.active)}
+                                    onChange={(e) => setPromoForm(prev => ({ ...prev, active: e.target.checked }))}
+                                  />
+                                  Actif
+                              </label>
+                          </div>
+                          <div className="flex gap-3">
+                              <button
+                                onClick={handleSavePromo}
+                                disabled={actionLoading}
+                                className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-70"
+                              >
+                                Ajouter le code
+                              </button>
+                              <button
+                                onClick={resetPromoForm}
+                                className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50"
+                              >
+                                Reinitialiser
+                              </button>
+                          </div>
+                      </div>
+                      <div className="divide-y divide-slate-100">
+                          {promos.length > 0 ? promos.map(promo => (
+                              <div key={promo.id} className="p-4 flex items-center justify-between hover:bg-slate-50/50">
+                                  <div>
+                                      <p className="font-bold text-slate-900 text-sm">{promo.code}</p>
+                                      <p className="text-xs text-slate-500">
+                                          {promo.type} • {promo.value}{promo.type === PromoType.PERCENT ? '%' : ''}
+                                      </p>
+                                      <p className="text-xs text-slate-400">
+                                          {promo.currentUses}/{promo.maxUses ?? 'illimite'} utilisations
+                                      </p>
+                                  </div>
+                                  <div className="flex items-center gap-3">
+                                      <span className={`text-xs font-bold ${promo.active ? 'text-green-600' : 'text-slate-400'}`}>
+                                          {promo.active ? 'Actif' : 'Inactif'}
+                                      </span>
+                                      <button onClick={() => handleDeletePromo(promo.id)} className="p-2 text-slate-500 hover:text-red-600">
+                                          <Trash2 className="w-4 h-4" />
+                                      </button>
+                                  </div>
+                              </div>
+                          )) : (
+                              <div className="p-6 text-sm text-slate-500">Aucun code promo disponible.</div>
+                          )}
+                      </div>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* --- MODERATION TAB --- */}
+      {activeTab === 'moderation' && (
+          <div className="space-y-8 animate-fade-in">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+                      <h2 className="text-xl font-bold text-slate-900">Annonces en attente</h2>
+                      <p className="text-sm text-slate-500">Validez ou refusez les campagnes.</p>
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                      {pendingAds.length > 0 ? pendingAds.map(ad => (
+                          <div key={ad.id} className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4 hover:bg-slate-50/50">
+                              <div>
+                                  <p className="font-bold text-slate-900 text-sm">{ad.title}</p>
+                                  <p className="text-xs text-slate-500">{ad.userEmail || 'client inconnu'} • {ad.department} • {ad.sector}</p>
+                              </div>
+                              <div className="flex items-center gap-3">
+                                  <button
+                                    onClick={() => handleModeration(AdStatus.PUBLISHED, ad)}
+                                    disabled={actionLoading}
+                                    className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold hover:bg-green-700 disabled:opacity-70 flex items-center gap-2"
+                                  >
+                                    <Check className="w-4 h-4" />
+                                    Publier
+                                  </button>
+                                  <button
+                                    onClick={() => handleModeration(AdStatus.REJECTED, ad)}
+                                    disabled={actionLoading}
+                                    className="px-3 py-1.5 bg-red-600 text-white rounded-lg text-xs font-bold hover:bg-red-700 disabled:opacity-70 flex items-center gap-2"
+                                  >
+                                    <X className="w-4 h-4" />
+                                    Refuser
+                                  </button>
+                              </div>
+                          </div>
+                      )) : (
+                          <div className="p-6 text-sm text-slate-500">Aucune annonce en attente.</div>
+                      )}
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* --- USERS TAB --- */}
+      {activeTab === 'users' && (
+          <div className="space-y-8 animate-fade-in">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+                      <h2 className="text-xl font-bold text-slate-900">Gestion des utilisateurs</h2>
+                      <p className="text-sm text-slate-500">Credits et statuts des comptes.</p>
+                  </div>
+                  <div className="p-6 border-b border-slate-100">
+                      <div className="flex flex-col md:flex-row gap-3 md:items-center">
+                          <select
+                            className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                            value={selectedUser?.id || ''}
+                            onChange={(e) => {
+                              const user = users.find(u => u.id === e.target.value) || null;
+                              setSelectedUser(user);
+                            }}
+                          >
+                              <option value="">Selectionner un utilisateur</option>
+                              {users.map(user => (
+                                  <option key={user.id} value={user.id}>{user.name} ({user.email})</option>
+                              ))}
+                          </select>
+                          <input
+                            type="number"
+                            min="1"
+                            className="w-full md:w-32 p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                            value={creditAmount}
+                            onChange={(e) => setCreditAmount(Math.max(1, Number(e.target.value)))}
+                          />
+                          <button
+                            onClick={handleAddCredits}
+                            disabled={!selectedUser}
+                            className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-70"
+                          >
+                            Ajouter credits
+                          </button>
+                      </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                          <thead className="bg-slate-50 text-slate-500 uppercase font-semibold text-xs border-b border-slate-100">
+                              <tr>
+                                  <th className="px-6 py-4">Utilisateur</th>
+                                  <th className="px-6 py-4">Role</th>
+                                  <th className="px-6 py-4 text-center">Credits</th>
+                                  <th className="px-6 py-4 text-center">Statut</th>
+                                  <th className="px-6 py-4 text-right">Action</th>
+                              </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                              {users.map(user => (
+                                  <tr key={user.id} className="hover:bg-slate-50/50">
+                                      <td className="px-6 py-4">
+                                          <div className="font-bold text-slate-900">{user.name}</div>
+                                          <div className="text-xs text-slate-500">{user.email}</div>
+                                      </td>
+                                      <td className="px-6 py-4 text-slate-600">{user.role}</td>
+                                      <td className="px-6 py-4 text-center font-bold text-slate-900">{user.credits}</td>
+                                      <td className="px-6 py-4 text-center">
+                                          <StatusBadge status={user.status || 'ACTIVE'} />
+                                      </td>
+                                      <td className="px-6 py-4 text-right">
+                                          <button
+                                            onClick={() => handleBanUser(user)}
+                                            className={`px-3 py-1.5 rounded-lg text-xs font-bold ${user.status === 'BANNED' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-600'}`}
+                                          >
+                                            {user.status === 'BANNED' ? 'Reactiver' : 'Bannir'}
+                                          </button>
+                                      </td>
+                                  </tr>
+                              ))}
+                          </tbody>
+                      </table>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {/* --- FINANCE TAB --- */}
+      {activeTab === 'finance' && (
+          <div className="space-y-8 animate-fade-in">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 bg-slate-50/50">
+                      <h2 className="text-xl font-bold text-slate-900">Transactions</h2>
+                      <p className="text-sm text-slate-500">Suivi des ventes et remboursements.</p>
+                  </div>
+                  <div className="overflow-x-auto">
+                      <table className="w-full text-left text-sm">
+                          <thead className="bg-slate-50 text-slate-500 uppercase font-semibold text-xs border-b border-slate-100">
+                              <tr>
+                                  <th className="px-6 py-4">Client</th>
+                                  <th className="px-6 py-4">Pack</th>
+                                  <th className="px-6 py-4 text-center">Montant</th>
+                                  <th className="px-6 py-4 text-center">Statut</th>
+                                  <th className="px-6 py-4 text-right">Action</th>
+                              </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                              {transactions.map(tx => (
+                                  <tr key={tx.id} className="hover:bg-slate-50/50">
+                                      <td className="px-6 py-4">
+                                          <div className="font-bold text-slate-900">{tx.userEmail}</div>
+                                          <div className="text-xs text-slate-500">{tx.date}</div>
+                                      </td>
+                                      <td className="px-6 py-4 text-slate-600">{tx.packName}</td>
+                                      <td className="px-6 py-4 text-center font-bold text-slate-900">{tx.amount} EUR</td>
+                                      <td className="px-6 py-4 text-center">
+                                          <StatusBadge status={tx.status} />
+                                      </td>
+                                      <td className="px-6 py-4 text-right">
+                                          {tx.status === 'COMPLETED' ? (
+                                              <button
+                                                onClick={() => handleRefundTransaction(tx.id)}
+                                                disabled={actionLoading}
+                                                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-700 hover:bg-amber-200 disabled:opacity-70"
+                                              >
+                                                Rembourser
+                                              </button>
+                                          ) : (
+                                              <span className="text-xs text-slate-400">-</span>
+                                          )}
+                                      </td>
+                                  </tr>
+                              ))}
+                          </tbody>
+                      </table>
                   </div>
               </div>
           </div>

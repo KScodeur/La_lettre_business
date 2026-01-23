@@ -46,10 +46,10 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
               }));
               setTransactions(mapped);
               if (mapped.length === 0) {
-                setBillingNote('Aucune facture disponible.');
+                setBillingNote(t('settings.billing.no_invoices'));
               }
             } catch (error) {
-              setBillingNote('Impossible de charger l’historique.');
+              setBillingNote(t('settings.billing.load_error'));
             } finally {
               setLoadingTrans(false);
             }
@@ -84,7 +84,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     });
     onUpdateUser(updatedUser);
     setLoading(false);
-    setSuccessMsg('Modifications enregistrées avec succès.');
+    setSuccessMsg(t('settings.profile.save_success'));
     setTimeout(() => setSuccessMsg(''), 3000);
   };
 
@@ -100,7 +100,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
         link.remove();
         window.URL.revokeObjectURL(url);
       } catch {
-        alert('Impossible de télécharger la facture.');
+        alert(t('settings.billing.download_error'));
       }
   };
 
@@ -123,16 +123,16 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     <div className="max-w-5xl mx-auto py-6">
       <div className="mb-10">
         <h1 className="text-3xl font-extrabold text-slate-900">{t('nav.settings')}</h1>
-        <p className="text-slate-500 mt-1">Gérez votre compte, votre facturation et vos préférences.</p>
+        <p className="text-slate-500 mt-1">{t('settings.subtitle')}</p>
       </div>
 
       <div className="grid lg:grid-cols-4 gap-8">
         {/* Navigation Sidebar */}
         <div className="space-y-2">
-            <TabButton id="profile" label="Mon Profil" icon={UserIcon} />
-            <TabButton id="billing" label="Entreprise & Facturation" icon={Building} />
-            <TabButton id="security" label="Sécurité" icon={Lock} />
-            <TabButton id="notifications" label="Notifications" icon={Bell} />
+            <TabButton id="profile" label={t('settings.tabs.profile')} icon={UserIcon} />
+            <TabButton id="billing" label={t('settings.tabs.billing')} icon={Building} />
+            <TabButton id="security" label={t('settings.tabs.security')} icon={Lock} />
+            <TabButton id="notifications" label={t('settings.tabs.notifications')} icon={Bell} />
         </div>
 
         {/* Form Area */}
@@ -155,20 +155,20 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                             <div className="w-24 h-24 bg-indigo-100 rounded-full flex items-center justify-center text-primary font-bold text-3xl border-4 border-white shadow-lg">
                                 {user.avatarInitials}
                             </div>
-                            <div className="absolute bottom-0 right-0 p-2 bg-slate-900 rounded-full text-white border-2 border-white hover:bg-primary transition">
+                         <div className="absolute bottom-0 right-0 p-2 bg-slate-900 rounded-full text-white border-2 border-white hover:bg-primary transition">
                                 <Camera className="w-4 h-4" />
                             </div>
                          </div>
                          <div>
-                             <h3 className="text-lg font-bold text-slate-900">Photo de profil</h3>
-                             <p className="text-sm text-slate-500 mb-3">Formats acceptés : JPG, PNG (Max 2Mo)</p>
-                             <button type="button" className="text-sm font-bold text-indigo-600 hover:text-indigo-800">Télécharger une nouvelle photo</button>
+                             <h3 className="text-lg font-bold text-slate-900">{t('settings.profile.photo_title')}</h3>
+                             <p className="text-sm text-slate-500 mb-3">{t('settings.profile.photo_help')}</p>
+                             <button type="button" className="text-sm font-bold text-indigo-600 hover:text-indigo-800">{t('settings.profile.photo_action')}</button>
                          </div>
                      </div>
 
                      <div className="grid gap-6 max-w-lg">
                         <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-2">Nom complet</label>
+                            <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.profile.name')}</label>
                             <input 
                                 type="text" 
                                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
@@ -177,7 +177,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-2">Email professionnel</label>
+                            <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.profile.email')}</label>
                             <div className="relative">
                                 <Mail className="absolute left-3 top-3 text-slate-400 w-5 h-5" />
                                 <input 
@@ -187,7 +187,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                     disabled
                                 />
                             </div>
-                            <p className="text-xs text-slate-400 mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> Contactez le support pour changer d'email.</p>
+                            <p className="text-xs text-slate-400 mt-1 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {t('settings.profile.email_help')}</p>
                         </div>
                      </div>
                  </div>
@@ -207,10 +207,10 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
 
                          <div className="grid gap-6 max-w-xl">
                             <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-2">Raison Sociale</label>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.billing.company')}</label>
                                 <input 
                                     type="text" 
-                                    placeholder="Ex: SAS Dupont & Co"
+                                    placeholder={t('settings.billing.company_placeholder')}
                                     className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
                                     value={formData.companyName}
                                     onChange={(e) => setFormData({...formData, companyName: e.target.value})}
@@ -218,26 +218,26 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                 <div>
-                                    <label className="block text-sm font-bold text-slate-700 mb-2">Numéro de TVA</label>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.billing.vat')}</label>
                                     <input 
                                         type="text" 
-                                        placeholder="FR XX XXXXXXXXX"
+                                        placeholder={t('settings.billing.vat_placeholder')}
                                         className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
                                         value={formData.vatNumber}
                                         onChange={(e) => setFormData({...formData, vatNumber: e.target.value})}
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-bold text-slate-700 mb-2">SIRET (Optionnel)</label>
+                                    <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.billing.siret')}</label>
                                     <input 
                                         type="text" 
-                                        placeholder="14 chiffres"
+                                        placeholder={t('settings.billing.siret_placeholder')}
                                         className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
                                     />
                                 </div>
                             </div>
                             <div>
-                                <label className="block text-sm font-bold text-slate-700 mb-2">Adresse de facturation</label>
+                                <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.billing.address')}</label>
                                 <textarea 
                                     rows={3}
                                     className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition resize-none"
@@ -250,15 +250,15 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                          <div className="mt-8 pt-8 border-t border-slate-100">
                              <div className="flex justify-between items-center mb-4">
                                  <h4 className="font-bold text-slate-900">{t('settings.billing.method')}</h4>
-                                 <button type="button" className="text-sm font-bold text-indigo-600 hover:text-indigo-800">Mettre à jour</button>
+                                 <button type="button" className="text-sm font-bold text-indigo-600 hover:text-indigo-800">{t('settings.billing.update_method')}</button>
                              </div>
                              <div className="flex items-center gap-4 p-4 border border-slate-200 rounded-xl bg-slate-50">
                                  <div className="w-10 h-6 bg-slate-800 rounded flex items-center justify-center text-white text-[10px] font-bold">VISA</div>
                                  <div className="flex-1">
                                      <p className="text-sm font-bold text-slate-900">•••• •••• •••• 4242</p>
-                                     <p className="text-xs text-slate-500">Expire le 12/25</p>
+                                     <p className="text-xs text-slate-500">{t('settings.billing.card_expires')}</p>
                                  </div>
-                                 <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold">Actif</span>
+                                 <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold">{t('settings.billing.card_active')}</span>
                              </div>
                          </div>
                      </div>
@@ -286,7 +286,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                      <thead className="bg-slate-50 text-slate-500 uppercase font-semibold text-xs border-b border-slate-100">
                                          <tr>
                                              <th className="px-6 py-4">{t('common.date')}</th>
-                                             <th className="px-6 py-4">Description</th>
+                                             <th className="px-6 py-4">{t('settings.billing.description')}</th>
                                              <th className="px-6 py-4">{t('common.amount')}</th>
                                              <th className="px-6 py-4">{t('common.status')}</th>
                                              <th className="px-6 py-4 text-right">{t('common.invoice')}</th>
@@ -317,7 +317,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                      </tbody>
                                  </table>
                              ) : (
-                                 <div className="p-8 text-center text-slate-500">Aucune facture disponible.</div>
+                                 <div className="p-8 text-center text-slate-500">{t('settings.billing.no_invoices')}</div>
                              )}
                          </div>
                      </div>
@@ -327,24 +327,24 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
              {/* --- TAB: SECURITY --- */}
              {activeTab === 'security' && (
                  <div className="p-8">
-                     <h3 className="font-bold text-lg text-slate-900 mb-6">Mot de passe</h3>
+                     <h3 className="font-bold text-lg text-slate-900 mb-6">{t('settings.security.title')}</h3>
                      <div className="grid gap-6 max-w-lg">
                         <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-2">Mot de passe actuel</label>
+                            <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.security.current')}</label>
                             <input 
                                 type="password" 
                                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-2">Nouveau mot de passe</label>
+                            <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.security.new')}</label>
                             <input 
                                 type="password" 
                                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
                             />
                         </div>
                         <div>
-                            <label className="block text-sm font-bold text-slate-700 mb-2">Confirmer le nouveau mot de passe</label>
+                            <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.security.confirm')}</label>
                             <input 
                                 type="password" 
                                 className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
@@ -357,12 +357,12 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
              {/* --- TAB: NOTIFICATIONS --- */}
              {activeTab === 'notifications' && (
                  <div className="p-8">
-                     <h3 className="font-bold text-lg text-slate-900 mb-6">Préférences Email</h3>
+                     <h3 className="font-bold text-lg text-slate-900 mb-6">{t('settings.notifications.title')}</h3>
                      <div className="space-y-6 max-w-xl">
                          <div className="flex items-center justify-between">
                              <div>
-                                 <h4 className="font-bold text-slate-900">Suivi des campagnes</h4>
-                                 <p className="text-sm text-slate-500">Alertes quand une annonce est validée ou publiée.</p>
+                                 <h4 className="font-bold text-slate-900">{t('settings.notifications.campaigns_title')}</h4>
+                                 <p className="text-sm text-slate-500">{t('settings.notifications.campaigns_desc')}</p>
                              </div>
                              <div className="relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full cursor-pointer bg-green-500">
                                  <span className="absolute left-6 inline-block w-6 h-6 bg-white border border-gray-300 rounded-full shadow transform transition-transform duration-200 ease-in-out"></span>
@@ -370,8 +370,8 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                          </div>
                          <div className="flex items-center justify-between opacity-50">
                              <div>
-                                 <h4 className="font-bold text-slate-900">Newsletter Hebdo</h4>
-                                 <p className="text-sm text-slate-500">Astuces et tendances du marché B2B.</p>
+                                 <h4 className="font-bold text-slate-900">{t('settings.notifications.newsletter_title')}</h4>
+                                 <p className="text-sm text-slate-500">{t('settings.notifications.newsletter_desc')}</p>
                              </div>
                              <div className="relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full cursor-pointer bg-slate-200">
                                  <span className="absolute left-0 inline-block w-6 h-6 bg-white border border-gray-300 rounded-full shadow transform transition-transform duration-200 ease-in-out"></span>
@@ -379,8 +379,8 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                          </div>
                          <div className="flex items-center justify-between">
                              <div>
-                                 <h4 className="font-bold text-slate-900">Offres promotionnelles</h4>
-                                 <p className="text-sm text-slate-500">Réductions sur les packs de crédits.</p>
+                                 <h4 className="font-bold text-slate-900">{t('settings.notifications.offers_title')}</h4>
+                                 <p className="text-sm text-slate-500">{t('settings.notifications.offers_desc')}</p>
                              </div>
                              <div className="relative inline-block w-12 h-6 transition duration-200 ease-in-out rounded-full cursor-pointer bg-green-500">
                                  <span className="absolute left-6 inline-block w-6 h-6 bg-white border border-gray-300 rounded-full shadow transform transition-transform duration-200 ease-in-out"></span>
@@ -398,7 +398,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                 className="px-8 py-3 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 transition flex items-center gap-2 shadow-lg shadow-slate-900/10"
                >
                  {loading ? <Loader2 className="w-4 h-4 animate-spin"/> : <Save className="w-4 h-4" />}
-                 Enregistrer
+                 {t('common.save')}
                </button>
              </div>
           </form>

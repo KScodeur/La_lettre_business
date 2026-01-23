@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Check, Rocket, Building, ShieldCheck, Zap, Loader2, Tag } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiService } from '../services/apiService';
 import { User, Pack, PromoCode } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PricingProps {
   user: User | null;
@@ -11,9 +12,13 @@ interface PricingProps {
 
 const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { t } = useLanguage();
   const [purchasing, setPurchasing] = useState<string | null>(null);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [loading, setLoading] = useState(true);
+  const [successMsg, setSuccessMsg] = useState('');
 
   // Promo Code State
   const [promoCode, setPromoCode] = useState('');
@@ -22,6 +27,10 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
   const [promoError, setPromoError] = useState('');
 
   useEffect(() => {
+      const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+      if (returnTo) {
+          sessionStorage.setItem('pricing:returnTo', returnTo);
+      }
       apiService.packs.list().then(data => {
           setPacks(data.map(pack => ({
             ...pack,
@@ -29,7 +38,30 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
           })));
           setLoading(false);
       }).catch(() => setLoading(false));
-  }, []);
+  }, [location.state]);
+
+  useEffect(() => {
+      if (searchParams.get('success') !== '1') return;
+      const returnTo = sessionStorage.getItem('pricing:returnTo');
+      const message = "Achat confirme. Vos credits ont ete mis a jour.";
+      setSuccessMsg(message);
+      sessionStorage.setItem('flash', message);
+      const updateUser = async () => {
+          try {
+              const me = await apiService.users.getMe();
+              onUpdateUser(me);
+          } catch {
+              // Ignore refresh errors here; user can reload manually.
+          }
+          if (returnTo && returnTo !== location.pathname) {
+              sessionStorage.removeItem('pricing:returnTo');
+              navigate(returnTo, { replace: true });
+              return;
+          }
+          setSearchParams({}, { replace: true });
+      };
+      void updateUser();
+  }, [navigate, onUpdateUser, location.pathname, searchParams, setSearchParams]);
 
   const handleApplyPromo = async () => {
       if (!promoCode) return;
@@ -41,7 +73,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
       if (promo) {
           setAppliedPromo(promo);
       } else {
-          setPromoError('Code invalide ou expiré');
+          setPromoError(t('pricing.promo.invalid'));
       }
       setVerifyingPromo(false);
   };
@@ -68,6 +100,10 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
 
     // Simulate API Call / Stripe
     try {
+      const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+      if (returnTo) {
+          sessionStorage.setItem('pricing:returnTo', returnTo);
+      }
       const checkout = await apiService.checkout.pack(pack.id, appliedPromo?.code);
       window.location.href = checkout.checkoutUrl;
     } catch {
@@ -81,11 +117,16 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
   return (
     <div className="max-w-5xl mx-auto py-10">
       <div className="text-center mb-12">
-        <h2 className="text-3xl font-extrabold text-slate-900 mb-4">Rechargez vos crédits</h2>
-        <p className="text-lg text-slate-600">Achetez des packs d'annonces pour publier. Ils n'expirent jamais.</p>
+        <h2 className="text-3xl font-extrabold text-slate-900 mb-4">{t('pricing.title')}</h2>
+        <p className="text-lg text-slate-600">{t('pricing.subtitle')}</p>
         {user && (
           <div className="mt-4 inline-block bg-indigo-50 text-primary px-4 py-2 rounded-full font-bold">
-            Solde actuel : {user.credits} Crédit(s)
+            {t('pricing.balance', { count: user.credits })}
+          </div>
+        )}
+        {successMsg && (
+          <div className="mt-4 inline-block bg-green-50 text-green-700 px-4 py-2 rounded-full font-bold">
+            {successMsg}
           </div>
         )}
       </div>
@@ -97,7 +138,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
                   <Tag className="absolute left-3 top-3 w-5 h-5 text-slate-400" />
                   <input 
                     type="text" 
-                    placeholder="Code Promo" 
+                    placeholder={t('pricing.promo.placeholder')}
                     className={`w-full pl-10 pr-4 py-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 uppercase font-bold tracking-wider ${promoError ? 'border-red-300 bg-red-50' : appliedPromo ? 'border-green-300 bg-green-50 text-green-700' : 'border-slate-200 bg-white'}`}
                     value={promoCode}
                     onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
@@ -108,14 +149,15 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
                 disabled={verifyingPromo || !promoCode}
                 className="px-6 py-2 bg-slate-900 text-white font-bold rounded-xl hover:bg-slate-800 disabled:opacity-50 transition"
               >
-                  {verifyingPromo ? <Loader2 className="w-4 h-4 animate-spin"/> : 'Appliquer'}
+                  {verifyingPromo ? <Loader2 className="w-4 h-4 animate-spin"/> : t('pricing.promo.apply')}
               </button>
           </div>
           {promoError && <p className="text-red-500 text-sm mt-2 font-medium">{promoError}</p>}
           {appliedPromo && (
               <p className="text-green-600 text-sm mt-2 font-bold flex items-center gap-1">
                   <Check className="w-4 h-4"/> 
-                  Code appliqué : {appliedPromo.type === 'PERCENT' ? `-${appliedPromo.value}%` : appliedPromo.type === 'FIXED' ? `-${appliedPromo.value}€` : `+${appliedPromo.value} Crédits offerts`}
+                  {t('pricing.promo.applied_label')}{' '}
+                  {appliedPromo.type === 'PERCENT' ? `-${appliedPromo.value}%` : appliedPromo.type === 'FIXED' ? `-${appliedPromo.value}€` : t('pricing.promo.credit_bonus', { count: appliedPromo.value })}
               </p>
           )}
       </div>
@@ -132,7 +174,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
                 >
                     {pack.isPopular && (
                         <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary text-white px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wide">
-                            Populaire
+                            {t('pricing.popular')}
                         </div>
                     )}
                     
@@ -158,7 +200,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
                         {appliedPromo && appliedPromo.type === 'CREDIT_BONUS' && (
                              <li className="flex gap-3 text-sm text-green-700 font-bold animate-pulse">
                                 <Check className="w-5 h-5 text-green-500 flex-shrink-0"/> 
-                                +{appliedPromo.value} Crédits Bonus !
+                                {t('pricing.promo.bonus_line', { count: appliedPromo.value })}
                             </li>
                         )}
                     </ul>
@@ -168,7 +210,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
                         disabled={!!purchasing}
                         className={`w-full py-3 font-bold rounded-xl transition flex justify-center items-center gap-2 ${pack.isPopular ? 'bg-primary text-white hover:bg-primary-hover shadow-lg shadow-indigo-500/25' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'}`}
                     >
-                        {purchasing === pack.id ? <Loader2 className="w-4 h-4 animate-spin"/> : 'Commander'}
+                        {purchasing === pack.id ? <Loader2 className="w-4 h-4 animate-spin"/> : t('pricing.cta')}
                     </button>
                 </div>
             );
@@ -177,7 +219,7 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
 
       <div className="mt-16 pt-8 border-t border-slate-200 text-center">
         <p className="text-sm text-slate-500 flex items-center justify-center gap-2">
-          <ShieldCheck className="w-4 h-4" /> Paiement sécurisé via Stripe. Satisfait ou remboursé sous 14 jours.
+          <ShieldCheck className="w-4 h-4" /> {t('pricing.secure_note')}
         </p>
       </div>
     </div>

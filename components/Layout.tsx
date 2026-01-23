@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
@@ -36,17 +36,41 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [flashMsg, setFlashMsg] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
+  const isAdminArea = location.pathname.startsWith('/admin');
+  const isAdmin = user.role === 'ADMIN';
 
   if (!user) return <>{children}</>;
 
   const isActive = (path: string) => location.pathname === path || location.pathname.startsWith(path + '/');
 
-  const NavItem = ({ path, icon: Icon, label, badge }: { path: string; icon: any; label: string; badge?: string }) => (
+  useEffect(() => {
+    const msg = sessionStorage.getItem('flash');
+    if (!msg) return;
+    setFlashMsg(msg);
+    sessionStorage.removeItem('flash');
+    const timeout = setTimeout(() => setFlashMsg(''), 5000);
+    return () => clearTimeout(timeout);
+  }, [location.pathname]);
+
+  const NavItem = ({
+    path,
+    icon: Icon,
+    label,
+    badge,
+    state,
+  }: {
+    path: string;
+    icon: any;
+    label: string;
+    badge?: string;
+    state?: Record<string, unknown>;
+  }) => (
     <button
-        onClick={() => { navigate(path); setIsSidebarOpen(false); }}
+        onClick={() => { navigate(path, state ? { state } : undefined); setIsSidebarOpen(false); }}
         className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl font-medium transition-colors mb-1 ${
             isActive(path) 
             ? 'bg-indigo-50 text-primary' 
@@ -76,17 +100,27 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
 
         <nav className="p-4 flex-1 overflow-y-auto">
             
-            {/* --- ESPACE CLIENT --- */}
-            <div className="mb-2 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
-                Espace Client
-            </div>
-            
-            <NavItem path="/dashboard" icon={LayoutDashboard} label={t('nav.dashboard')} />
-            <NavItem path="/ads" icon={Megaphone} label={t('nav.ads')} />
-            <NavItem path="/stats" icon={BarChart2} label={t('nav.stats')} />
-            <NavItem path="/pricing" icon={Package} label={t('nav.packs')} badge={`${user.credits} ${t('common.remaining')}`} />
-            <NavItem path="/billing" icon={FileText} label={t('nav.billing')} />
-            <NavItem path="/settings" icon={Settings} label={t('nav.settings')} />
+            {!isAdminArea && (
+              <>
+                {/* --- ESPACE CLIENT --- */}
+                <div className="mb-2 px-4 text-xs font-bold text-slate-400 uppercase tracking-wider">
+                    Espace Client
+                </div>
+                
+                <NavItem path="/dashboard" icon={LayoutDashboard} label={t('nav.dashboard')} />
+                <NavItem path="/ads" icon={Megaphone} label={t('nav.ads')} />
+                <NavItem path="/stats" icon={BarChart2} label={t('nav.stats')} />
+                <NavItem
+                  path="/pricing"
+                  icon={Package}
+                  label={t('nav.packs')}
+                  badge={`${user.credits} ${t('common.remaining')}`}
+                  state={{ returnTo: `${location.pathname}${location.search}` }}
+                />
+                <NavItem path="/billing" icon={FileText} label={t('nav.billing')} />
+                <NavItem path="/settings" icon={Settings} label={t('nav.settings')} />
+              </>
+            )}
 
             {/* --- ADMINISTRATION (Only for ADMIN) --- */}
             {user.role === 'ADMIN' && (
@@ -189,36 +223,47 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
           <div className="flex items-center gap-4">
             <LanguageSelector />
             
-            <div className="hidden md:flex items-center px-3 py-1 bg-indigo-50 text-primary rounded-full text-xs font-bold">
-              {user.credits} {t('common.credits')}
-            </div>
+            {!isAdmin && (
+              <div className="hidden md:flex items-center px-3 py-1 bg-indigo-50 text-primary rounded-full text-xs font-bold">
+                {user.credits} {t('common.credits')}
+              </div>
+            )}
             
             <button className="relative p-2 text-slate-500 hover:text-primary transition">
               <Bell className="w-6 h-6" />
               <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 border-2 border-white rounded-full"></span>
             </button>
 
-            <button 
-              onClick={() => navigate('/pricing')}
-              className="hidden sm:flex bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2 rounded-lg font-semibold transition items-center gap-2 text-sm"
-            >
-              <ShoppingBag className="w-4 h-4 text-slate-500" /> 
-              <span>{t('nav.buy_pack')}</span>
-            </button>
+            {!isAdmin && (
+              <button 
+                onClick={() => navigate('/pricing', { state: { returnTo: `${location.pathname}${location.search}` } })}
+                className="hidden sm:flex bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-4 py-2 rounded-lg font-semibold transition items-center gap-2 text-sm"
+              >
+                <ShoppingBag className="w-4 h-4 text-slate-500" /> 
+                <span>{t('nav.buy_pack')}</span>
+              </button>
+            )}
 
-            <button 
-              onClick={() => navigate('/create')}
-              className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 text-sm"
-            >
-              <Plus className="w-4 h-4" /> 
-              <span className="hidden sm:inline">{t('nav.create_ad')}</span>
-            </button>
+            {!isAdmin && (
+              <button 
+                onClick={() => navigate('/create')}
+                className="bg-primary hover:bg-primary-hover text-white px-4 py-2 rounded-lg font-semibold shadow-lg shadow-indigo-500/20 transition flex items-center gap-2 text-sm"
+              >
+                <Plus className="w-4 h-4" /> 
+                <span className="hidden sm:inline">{t('nav.create_ad')}</span>
+              </button>
+            )}
           </div>
         </header>
 
         {/* Scrollable Area */}
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-6">
           <div className="max-w-7xl mx-auto">
+            {flashMsg && (
+              <div className="mb-6 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 font-semibold">
+                {flashMsg}
+              </div>
+            )}
             {children}
           </div>
         </div>

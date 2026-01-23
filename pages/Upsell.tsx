@@ -8,9 +8,11 @@ import {
   Zap
 } from 'lucide-react';
 import { apiService } from '../services/apiService';
+import { useLanguage } from '../contexts/LanguageContext';
 
 const Upsell = () => {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [upgrading, setUpgrading] = useState(false);
 
   const handleUpgrade = async () => {
@@ -34,13 +36,13 @@ const Upsell = () => {
       <div className="text-center mb-16 max-w-2xl mx-auto">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-50 border border-indigo-100 text-primary text-xs font-bold uppercase tracking-wide mb-6">
           <Crown className="w-4 h-4" />
-          <span>Boostez votre impact</span>
+          <span>{t('upsell.badge')}</span>
         </div>
         <h1 className="text-4xl font-extrabold text-slate-900 mb-4 leading-tight">
-          Ne laissez pas le hasard décider de votre visibilité
+          {t('upsell.title')}
         </h1>
         <p className="text-lg text-slate-600">
-          En formule standard, votre annonce est placée aléatoirement. Avec l'option Premium, garantissez la première position et maximisez vos clics.
+          {t('upsell.subtitle')}
         </p>
       </div>
 
@@ -58,7 +60,7 @@ const Upsell = () => {
                         <div className="w-3 h-3 rounded-full bg-amber-400"></div>
                         <div className="w-3 h-3 rounded-full bg-green-400"></div>
                     </div>
-                    <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">Newsletter Hebdo</div>
+                    <div className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t('upsell.mock.newsletter')}</div>
                 </div>
 
                 <div className="p-6 bg-slate-50 space-y-6 max-h-[600px] overflow-y-auto">
@@ -71,19 +73,19 @@ const Upsell = () => {
                         
                         <div className="bg-white rounded-xl shadow-lg border-2 border-indigo-500 p-5 relative overflow-hidden">
                             <div className="absolute top-0 right-0 bg-indigo-600 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl uppercase tracking-wider">
-                                À la une
+                                {t('upsell.mock.featured')}
                             </div>
                             <div className="flex gap-4">
                                 <div className="w-24 h-24 bg-indigo-100 rounded-lg flex-shrink-0 flex items-center justify-center">
                                     <Crown className="w-8 h-8 text-indigo-500" />
                                 </div>
                                 <div className="flex-1">
-                                    <h3 className="font-bold text-slate-900 text-lg mb-2">Votre Annonce Premium</h3>
+                                    <h3 className="font-bold text-slate-900 text-lg mb-2">{t('upsell.mock.premium_ad')}</h3>
                                     <div className="space-y-2 mb-3">
                                         <div className="h-2 w-full bg-slate-100 rounded"></div>
                                         <div className="h-2 w-3/4 bg-slate-100 rounded"></div>
                                     </div>
-                                    <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded">Top Position Garantie</span>
+                                    <span className="text-xs font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded">{t('upsell.mock.top_position')}</span>
                                 </div>
                             </div>
                         </div>
@@ -122,8 +124,8 @@ const Upsell = () => {
                 <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-full -mr-10 -mt-10 z-0"></div>
                 
                 <div className="relative z-10">
-                    <h2 className="text-2xl font-bold text-slate-900 mb-2">Option Premium</h2>
-                    <p className="text-slate-500 mb-8">Dominez la newsletter de votre région.</p>
+                    <h2 className="text-2xl font-bold text-slate-900 mb-2">{t('upsell.offer.title')}</h2>
+                    <p className="text-slate-500 mb-8">{t('upsell.offer.subtitle')}</p>
                     
                     <ul className="space-y-4 mb-8">
                         <li className="flex items-start gap-3">
@@ -131,8 +133,8 @@ const Upsell = () => {
                                 <Check className="w-4 h-4 text-indigo-600 stroke-[3]" />
                             </div>
                             <div>
-                                <span className="font-bold text-slate-900">Position N°1 Garantie</span>
-                                <p className="text-sm text-slate-500">Soyez la première chose que vos prospects voient.</p>
+                                <span className="font-bold text-slate-900">{t('upsell.offer.benefit1.title')}</span>
+                                <p className="text-sm text-slate-500">{t('upsell.offer.benefit1.desc')}</p>
                             </div>
                         </li>
                         <li className="flex items-start gap-3">
@@ -140,8 +142,8 @@ const Upsell = () => {
                                 <Check className="w-4 h-4 text-indigo-600 stroke-[3]" />
                             </div>
                             <div>
-                                <span className="font-bold text-slate-900">Design "À la une"</span>
-                                <p className="text-sm text-slate-500">Bordure distinctive, ombre portée et badge exclusif.</p>
+                                <span className="font-bold text-slate-900">{t('upsell.offer.benefit2.title')}</span>
+                                <p className="text-sm text-slate-500">{t('upsell.offer.benefit2.desc')}</p>
                             </div>
                         </li>
                          <li className="flex items-start gap-3">
@@ -149,8 +151,8 @@ const Upsell = () => {
                                 <Check className="w-4 h-4 text-indigo-600 stroke-[3]" />
                             </div>
                             <div>
-                                <span className="font-bold text-slate-900">+45% de Clics (Moyenne)</span>
-                                <p className="text-sm text-slate-500">Les statistiques parlent d'elles-mêmes.</p>
+                                <span className="font-bold text-slate-900">{t('upsell.offer.benefit3.title')}</span>
+                                <p className="text-sm text-slate-500">{t('upsell.offer.benefit3.desc')}</p>
                             </div>
                         </li>
                     </ul>
@@ -164,12 +166,12 @@ const Upsell = () => {
                             {upgrading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
                                 <>
                                     <Zap className="w-5 h-5 fill-white" />
-                                    Booster mon annonce (+29€)
+                                    {t('upsell.offer.cta')}
                                 </>
                             )}
                         </button>
                         <p className="text-center text-xs text-slate-400 flex items-center justify-center gap-1">
-                            <ShieldCheck className="w-3 h-3" /> Paiement unique, facturé immédiatement.
+                            <ShieldCheck className="w-3 h-3" /> {t('upsell.offer.payment_note')}
                         </p>
                     </div>
                 </div>
@@ -180,7 +182,7 @@ const Upsell = () => {
                     onClick={handleSkip}
                     className="text-slate-500 hover:text-slate-800 font-medium text-sm transition underline underline-offset-4"
                 >
-                    Non merci, je reste sur l'affichage standard
+                    {t('upsell.skip')}
                 </button>
             </div>
         </div>

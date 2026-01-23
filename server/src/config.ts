@@ -1,7 +1,21 @@
 import dotenv from "dotenv";
+import fs from "fs";
+import path from "path";
 import { z } from "zod";
 
-dotenv.config();
+const cwd = process.cwd();
+const baseEnv = path.resolve(cwd, ".env");
+const nodeEnv = process.env.NODE_ENV;
+const envOverrides = nodeEnv ? [path.resolve(cwd, `.env.${nodeEnv}`)] : [path.resolve(cwd, ".env.development")];
+
+if (fs.existsSync(baseEnv)) {
+  dotenv.config({ path: baseEnv });
+}
+for (const envPath of envOverrides) {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath, override: true });
+  }
+}
 
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -26,10 +40,10 @@ const configSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   ADMIN_ALERT_RECIPIENTS: z.string().optional(),
-  STRIPE_SECRET_KEY: z.string().min(1),
-  STRIPE_WEBHOOK_SECRET: z.string().min(1),
-  STRIPE_SUCCESS_URL: z.string().url(),
-  STRIPE_CANCEL_URL: z.string().url(),
+  STRIPE_SECRET_KEY: z.string().optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().optional(),
+  STRIPE_SUCCESS_URL: z.string().optional(),
+  STRIPE_CANCEL_URL: z.string().optional(),
 });
 
 export const config = configSchema.parse({
