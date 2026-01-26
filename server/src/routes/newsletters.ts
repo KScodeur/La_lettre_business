@@ -8,6 +8,69 @@ import { sendNewsletterEmail } from "../services/newsletterService.js";
 
 export const newslettersRouter = Router();
 
+type AffiliateOfferSelection = {
+  id: string;
+  priority: number;
+  rotationEnabled: boolean;
+  servedCount: number;
+  lastServedAt: Date | null;
+  createdAt: Date;
+  countries: string[];
+  departments: string[];
+};
+
+const matchesDepartment = (offer: AffiliateOfferSelection, departmentCode: string) => {
+  if (!offer.departments || offer.departments.length === 0) return true;
+  if (offer.departments.includes("All")) return true;
+  return offer.departments.includes(departmentCode);
+};
+
+const sortAffiliates = (a: AffiliateOfferSelection, b: AffiliateOfferSelection) => {
+  if (a.priority !== b.priority) return a.priority - b.priority;
+  if (a.rotationEnabled !== b.rotationEnabled) {
+    return a.rotationEnabled ? 1 : -1;
+  }
+  if (!a.rotationEnabled && !b.rotationEnabled) {
+    return a.createdAt.getTime() - b.createdAt.getTime();
+  }
+  const aLast = a.lastServedAt ? a.lastServedAt.getTime() : 0;
+  const bLast = b.lastServedAt ? b.lastServedAt.getTime() : 0;
+  if (aLast !== bLast) return aLast - bLast;
+  if (a.servedCount !== b.servedCount) return a.servedCount - b.servedCount;
+  return a.createdAt.getTime() - b.createdAt.getTime();
+};
+
+const selectAffiliateOffers = async (
+  country: string,
+  departmentCode: string,
+  limit: number,
+  updateUsage: boolean,
+) => {
+  if (limit <= 0) return [];
+  const affiliates = await prisma.affiliateOffer.findMany({
+    where: {
+      active: true,
+      OR: [{ countries: { has: country } }, { countries: { has: "All" } }],
+    },
+  });
+  const filtered = affiliates.filter((offer) =>
+    matchesDepartment(offer as AffiliateOfferSelection, departmentCode),
+  );
+  const selected = filtered.sort(sortAffiliates).slice(0, limit);
+  if (updateUsage && selected.length > 0) {
+    const now = new Date();
+    await prisma.$transaction(
+      selected.map((offer) =>
+        prisma.affiliateOffer.update({
+          where: { id: offer.id },
+          data: { servedCount: { increment: 1 }, lastServedAt: now },
+        }),
+      ),
+    );
+  }
+  return selected;
+};
+
 newslettersRouter.get("/configs", requireAuth, requireAdmin, async (_req, res, next) => {
   try {
     const configs = await prisma.newsletterConfig.findMany({ orderBy: { country: "asc" } });
@@ -47,7 +110,7 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
       })
       .parse(req.body);
 
-    const maxSlots = 5;
+    const maxSlots = 10;
     const ads = await prisma.ad.findMany({
       where: {
         status: { in: ["PUBLISHED", "SCHEDULED"] },
@@ -60,14 +123,12 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
 
     const items = ads.map((ad) => ({ type: "CLIENT", data: ad }));
     if (items.length < maxSlots) {
-      const affiliates = await prisma.affiliateOffer.findMany({
-        where: {
-          active: true,
-          OR: [{ countries: { has: payload.country } }, { countries: { has: "All" } }],
-        },
-        orderBy: { priority: "asc" },
-        take: maxSlots - items.length,
-      });
+      const affiliates = await selectAffiliateOffers(
+        payload.country,
+        payload.departmentCode,
+        maxSlots - items.length,
+        false,
+      );
       affiliates.forEach((offer) => items.push({ type: "AFFILIATE", data: offer }));
     }
 
@@ -93,7 +154,7 @@ newslettersRouter.post("/send", requireAuth, requireAdmin, async (req, res, next
       return res.status(404).json({ message: "Config not found" });
     }
 
-    const maxSlots = 5;
+    const maxSlots = 10;
     const ads = await prisma.ad.findMany({
       where: {
         status: { in: ["PUBLISHED", "SCHEDULED"] },
@@ -106,14 +167,12 @@ newslettersRouter.post("/send", requireAuth, requireAdmin, async (req, res, next
 
     const items = ads.map((ad) => ({ type: "CLIENT" as const, adId: ad.id }));
     if (items.length < maxSlots) {
-      const affiliates = await prisma.affiliateOffer.findMany({
-        where: {
-          active: true,
-          OR: [{ countries: { has: payload.country } }, { countries: { has: "All" } }],
-        },
-        orderBy: { priority: "asc" },
-        take: maxSlots - items.length,
-      });
+      const affiliates = await selectAffiliateOffers(
+        payload.country,
+        payload.departmentCode,
+        maxSlots - items.length,
+        true,
+      );
       affiliates.forEach((offer) =>
         items.push({ type: "AFFILIATE" as const, affiliateId: offer.id }),
       );

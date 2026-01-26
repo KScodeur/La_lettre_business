@@ -10,6 +10,8 @@ import ProtectedAdminRoute from './components/ProtectedAdminRoute';
 
 const Landing = React.lazy(() => import('./pages/Landing'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const Ads = React.lazy(() => import('./pages/Ads'));
+const Stats = React.lazy(() => import('./pages/Stats'));
 const CreateAd = React.lazy(() => import('./pages/CreateAd'));
 const Pricing = React.lazy(() => import('./pages/Pricing'));
 const Login = React.lazy(() => import('./pages/Login'));
@@ -73,13 +75,13 @@ const App = () => {
               
               <Route path="/ads" element={
                 <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Dashboard user={user} />
+                  <Ads user={user} />
                 </ProtectedRoute>
               } />
 
               <Route path="/stats" element={
                 <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Dashboard user={user} />
+                  <Stats />
                 </ProtectedRoute>
               } />
               

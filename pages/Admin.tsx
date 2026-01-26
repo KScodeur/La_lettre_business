@@ -156,7 +156,18 @@ const Admin = () => {
   
   const [packForm, setPackForm] = useState<Partial<Pack>>({ name: '', price: 0, credits: 1, description: '', features: [], isPopular: false });
   const [promoForm, setPromoForm] = useState<Partial<PromoCode>>({ code: '', type: PromoType.PERCENT, value: 10, maxUses: undefined, expirationDate: undefined, active: true, currentUses: 0 });
-  const [affiliateForm, setAffiliateForm] = useState<Partial<AffiliateOffer>>({ title: '', body: '', ctaText: '', targetUrl: '', countries: ['All'], active: true, priority: 5 });
+  const [affiliateForm, setAffiliateForm] = useState<Partial<AffiliateOffer>>({
+    title: '',
+    body: '',
+    ctaText: '',
+    targetUrl: '',
+    imageUrl: '',
+    countries: ['All'],
+    departments: ['All'],
+    active: true,
+    priority: 5,
+    rotationEnabled: true,
+  });
 
   const resetPackForm = () => {
       setEditingPack(null);
@@ -315,9 +326,12 @@ const Admin = () => {
           body: affiliateForm.body || '',
           ctaText: affiliateForm.ctaText || 'Voir',
           targetUrl: affiliateForm.targetUrl || '',
+          imageUrl: affiliateForm.imageUrl || undefined,
           countries: affiliateForm.countries || ['All'],
+          departments: affiliateForm.departments || ['All'],
           active: affiliateForm.active ?? true,
-          priority: Number(affiliateForm.priority)
+          priority: Number(affiliateForm.priority),
+          rotationEnabled: affiliateForm.rotationEnabled ?? true,
       };
       const saved = await apiService.affiliates.save(newAff);
       setAffiliates(prev => [...prev, saved as AffiliateOffer]);
@@ -768,7 +782,18 @@ const Admin = () => {
                            </div>
                            <button 
                              onClick={() => {
-                                 setAffiliateForm({ title: '', body: '', ctaText: '', targetUrl: '', countries: ['All'], active: true, priority: 5 });
+                                 setAffiliateForm({
+                                   title: '',
+                                   body: '',
+                                   ctaText: '',
+                                   targetUrl: '',
+                                   imageUrl: '',
+                                   countries: ['All'],
+                                   departments: ['All'],
+                                   active: true,
+                                   priority: 5,
+                                   rotationEnabled: true,
+                                 });
                                  setAffiliateModalOpen(true);
                              }}
                              className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 shadow-sm"
@@ -786,8 +811,14 @@ const Admin = () => {
                                   <p className="text-xs text-slate-500 line-clamp-2 mb-3">{aff.body}</p>
                                   <div className="flex items-center gap-2">
                                       <span className="bg-green-100 text-green-700 text-[10px] font-bold px-1.5 py-0.5 rounded">Prio: {aff.priority}</span>
+                                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${aff.rotationEnabled === false ? 'bg-slate-100 text-slate-600' : 'bg-indigo-100 text-indigo-700'}`}>
+                                        {aff.rotationEnabled === false ? 'Fixe' : 'Rotation'}
+                                      </span>
                                       {aff.countries.map(c => (
                                           <span key={c} className="bg-slate-100 text-slate-600 text-[10px] px-1.5 py-0.5 rounded border border-slate-200">{c}</span>
+                                      ))}
+                                      {(aff.departments && aff.departments.length > 0 ? aff.departments : ['All']).map(d => (
+                                          <span key={`${aff.id}-${d}`} className="bg-blue-50 text-blue-700 text-[10px] px-1.5 py-0.5 rounded border border-blue-100">{d}</span>
                                       ))}
                                   </div>
                               </div>
@@ -1267,6 +1298,121 @@ const Admin = () => {
                               ))}
                           </tbody>
                       </table>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      {affiliateModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6">
+                  <div className="flex justify-between items-start mb-6">
+                      <div>
+                          <h3 className="text-lg font-bold text-slate-900">Nouvelle offre interne</h3>
+                          <p className="text-sm text-slate-500">Remplissage automatique des newsletters.</p>
+                      </div>
+                      <button onClick={() => setAffiliateModalOpen(false)} className="text-slate-400 hover:text-slate-600">
+                          <X className="w-5 h-5" />
+                      </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
+                        placeholder="Titre"
+                        value={affiliateForm.title || ''}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, title: e.target.value }))}
+                      />
+                      <textarea
+                        rows={4}
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
+                        placeholder="Texte de l'offre"
+                        value={affiliateForm.body || ''}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, body: e.target.value }))}
+                      />
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                        placeholder="CTA (ex: Voir l'offre)"
+                        value={affiliateForm.ctaText || ''}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, ctaText: e.target.value }))}
+                      />
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                        placeholder="URL de destination"
+                        value={affiliateForm.targetUrl || ''}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, targetUrl: e.target.value }))}
+                      />
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
+                        placeholder="URL de l'image (optionnel)"
+                        value={affiliateForm.imageUrl || ''}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, imageUrl: e.target.value }))}
+                      />
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
+                        placeholder="Pays (ex: France, Belgique, All)"
+                        value={(affiliateForm.countries || []).join(', ')}
+                        onChange={(e) => {
+                          const countries = e.target.value
+                            .split(',')
+                            .map(value => value.trim())
+                            .filter(Boolean);
+                          setAffiliateForm(prev => ({ ...prev, countries: countries.length > 0 ? countries : ['All'] }));
+                        }}
+                      />
+                      <input
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
+                        placeholder="Departements (ex: 75, 33, All)"
+                        value={(affiliateForm.departments || []).join(', ')}
+                        onChange={(e) => {
+                          const departments = e.target.value
+                            .split(',')
+                            .map(value => value.trim())
+                            .filter(Boolean);
+                          setAffiliateForm(prev => ({ ...prev, departments: departments.length > 0 ? departments : ['All'] }));
+                        }}
+                      />
+                      <input
+                        type="number"
+                        min="1"
+                        max="10"
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                        placeholder="Priorite (1-10)"
+                        value={affiliateForm.priority ?? 5}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, priority: Number(e.target.value) }))}
+                      />
+                      <select
+                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
+                        value={affiliateForm.rotationEnabled === false ? 'fixed' : 'rotate'}
+                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, rotationEnabled: e.target.value === 'rotate' }))}
+                      >
+                        <option value="rotate">Rotation active</option>
+                        <option value="fixed">Ordre fixe</option>
+                      </select>
+                      <label className="flex items-center gap-2 text-sm text-slate-600 md:col-span-2">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(affiliateForm.active)}
+                            onChange={(e) => setAffiliateForm(prev => ({ ...prev, active: e.target.checked }))}
+                          />
+                          Offre active
+                      </label>
+                  </div>
+
+                  <div className="flex justify-end gap-3 mt-6">
+                      <button
+                        onClick={() => setAffiliateModalOpen(false)}
+                        className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        Annuler
+                      </button>
+                      <button
+                        onClick={handleSaveAffiliate}
+                        disabled={actionLoading}
+                        className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-70"
+                      >
+                        Enregistrer
+                      </button>
                   </div>
               </div>
           </div>

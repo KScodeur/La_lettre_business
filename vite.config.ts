@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
         port: 5173,
         strictPort: true,
         host: '0.0.0.0',
-        allowedHosts: ['localhost:5173'],
+        allowedHosts: ['dev3.business-newsletter.com', 'localhost:5173'],
       },
       plugins: [react()],
       define: {

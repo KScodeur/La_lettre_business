@@ -123,8 +123,12 @@ export interface AffiliateOffer {
   targetUrl: string;
   imageUrl?: string;
   countries: string[]; // ['France', 'Belgique'] or ['All']
+  departments?: string[]; // ['75', '33'] or ['All']
   active: boolean;
   priority: number; // 1 = High (fill first), 10 = Low
+  rotationEnabled?: boolean;
+  servedCount?: number;
+  lastServedAt?: string;
 }
 
 export interface NewsletterConfig {

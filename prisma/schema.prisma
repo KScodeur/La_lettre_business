@@ -168,8 +168,12 @@ model AffiliateOffer {
   targetUrl       String
   imageUrl        String?
   countries       String[]
+  departments     String[]
   active          Boolean          @default(true)
   priority        Int              @default(5)
+  rotationEnabled Boolean          @default(true)
+  servedCount     Int              @default(0)
+  lastServedAt    DateTime?
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   newsletterItems NewsletterItem[]
