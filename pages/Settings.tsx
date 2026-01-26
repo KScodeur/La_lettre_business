@@ -63,7 +63,8 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     email: user.email,
     companyName: user.companyName || '',
     vatNumber: user.vatNumber || '',
-    address: '12 rue des Lilas, 75011 Paris',
+    siret: user.siret || '',
+    address: user.address || '',
     password: '',
     newPassword: '',
     notifications: {
@@ -80,7 +81,9 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     const updatedUser = await apiService.users.updateMe({
         name: formData.name,
         companyName: formData.companyName,
-        vatNumber: formData.vatNumber
+        vatNumber: formData.vatNumber,
+        siret: formData.siret,
+        address: formData.address
     });
     onUpdateUser(updatedUser);
     setLoading(false);
@@ -229,10 +232,12 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
                                 </div>
                                 <div>
                                     <label className="block text-sm font-bold text-slate-700 mb-2">{t('settings.billing.siret')}</label>
-                                    <input 
-                                        type="text" 
+                                    <input
+                                        type="text"
                                         placeholder={t('settings.billing.siret_placeholder')}
                                         className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition"
+                                        value={formData.siret}
+                                        onChange={(e) => setFormData({...formData, siret: e.target.value})}
                                     />
                                 </div>
                             </div>

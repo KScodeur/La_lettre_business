@@ -1,5 +1,5 @@
-import React, { Suspense, useEffect } from 'react';
-import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useEffect, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import { User, UserRole } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
@@ -33,6 +33,7 @@ const ProtectedRoute = ({ user, children, onLogout }: ProtectedRouteProps) => {
 const App = () => {
   const user = useSessionStore((state) => state.user);
   const setUser = useSessionStore((state) => state.setUser);
+  const [isLoading, setIsLoading] = useState(true);
 
   const handleLogout = () => setUser(null);
 
@@ -43,10 +44,16 @@ const App = () => {
         setUser(me);
       } catch {
         setUser(null);
+      } finally {
+        setIsLoading(false);
       }
     };
     loadSession();
   }, []);
+
+  if (isLoading) {
+    return <div className="min-h-screen flex items-center justify-center">Chargement...</div>;
+  }
 
   return (
     <LanguageProvider>

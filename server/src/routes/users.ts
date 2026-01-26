@@ -25,7 +25,15 @@ usersRouter.get("/me", requireAuth, async (req, res, next) => {
       credits: user.credits,
       companyName: user.companyName,
       vatNumber: user.vatNumber,
+      siret: user.siret,
+      address: user.address,
       status: user.status,
+      avatarInitials: user.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2),
     });
   } catch (error) {
     return next(error);
@@ -39,6 +47,8 @@ usersRouter.patch("/me", requireAuth, async (req, res, next) => {
         name: z.string().min(2).optional(),
         companyName: z.string().optional(),
         vatNumber: z.string().optional(),
+        siret: z.string().optional(),
+        address: z.string().optional(),
       })
       .parse(req.body);
 
@@ -59,7 +69,15 @@ usersRouter.patch("/me", requireAuth, async (req, res, next) => {
       credits: user.credits,
       companyName: user.companyName,
       vatNumber: user.vatNumber,
+      siret: user.siret,
+      address: user.address,
       status: user.status,
+      avatarInitials: user.name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2),
     });
   } catch (error) {
     return next(error);
@@ -130,6 +148,12 @@ usersRouter.get("/me/transactions/:id/invoice", requireAuth, async (req, res, ne
     }
     if (transaction.user.vatNumber) {
       doc.text(`VAT: ${transaction.user.vatNumber}`);
+    }
+    if (transaction.user.siret) {
+      doc.text(`SIRET: ${transaction.user.siret}`);
+    }
+    if (transaction.user.address) {
+      doc.text(transaction.user.address);
     }
     doc.moveDown();
 

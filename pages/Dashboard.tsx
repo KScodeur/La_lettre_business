@@ -1,7 +1,7 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil } from 'lucide-react';
+import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil, Copy } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { notificationService } from '../services/notificationService';
 import { Ad, AdStatus, User } from '../types';
@@ -50,6 +50,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [overview, setOverview] = useState<null | { adsCount: number; publishedCount: number; pendingCount: number; totalClicks: number; avgCtr: number }>(null);
   const [showNotifBanner, setShowNotifBanner] = useState(false);
   const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
+  const [totalSpent, setTotalSpent] = useState(0);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [showTransactions, setShowTransactions] = useState(false);
   
   // Filter States
   const [filters, setFilters] = useState({
@@ -65,21 +68,69 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewAd, setViewAd] = useState<Ad | null>(null);
 
+  // Check for upgrade success on mount
   useEffect(() => {
-    if (searchParams.get('upgraded') === 'true') {
-        setShowUpgradeSuccess(true);
-        setSearchParams({}, { replace: true });
-        setTimeout(() => setShowUpgradeSuccess(false), 5000);
+    const upgraded = searchParams.get('upgraded') === 'true';
+    if (upgraded) {
+      setShowUpgradeSuccess(true);
+      setSearchParams({}, { replace: true });
+      setTimeout(() => setShowUpgradeSuccess(false), 5000);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-    Promise.all([apiService.ads.list(), apiService.analytics.overview()])
-      .then(([data, stats]) => {
-        setAds(data);
-        setOverview(stats);
+  const fetchDashboardData = () => {
+    setLoading(true);
+    // Fetch each endpoint independently to avoid total failure if one fails
+    Promise.allSettled([
+      apiService.ads.list(),
+      apiService.analytics.overview(),
+      apiService.users.transactions()
+    ])
+      .then(([adsResult, statsResult, transactionsResult]) => {
+        // Handle ads
+        if (adsResult.status === 'fulfilled') {
+          console.log('Ads received from API:', adsResult.value);
+          setAds(adsResult.value);
+        } else {
+          console.error('Error fetching ads:', adsResult.reason);
+          setAds([]);
+        }
+
+        // Handle stats
+        if (statsResult.status === 'fulfilled') {
+          console.log('Stats received from API:', statsResult.value);
+          setOverview(statsResult.value);
+        } else {
+          console.error('Error fetching stats:', statsResult.reason);
+          setOverview({ adsCount: 0, publishedCount: 0, pendingCount: 0, totalClicks: 0, avgCtr: 0 });
+        }
+
+        // Handle transactions
+        if (transactionsResult.status === 'fulfilled') {
+          setTransactions(transactionsResult.value);
+          const spent = transactionsResult.value
+            .filter((tx) => tx.status === 'COMPLETED')
+            .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+          setTotalSpent(spent);
+        } else {
+          console.error('Error fetching transactions:', transactionsResult.reason);
+          setTransactions([]);
+        }
+
         setLoading(false);
       })
-      .catch(() => setLoading(false));
+      .catch((error) => {
+        console.error('Unexpected error fetching dashboard data:', error);
+        setLoading(false);
+      });
+  };
 
+  useEffect(() => {
+    fetchDashboardData();
+  }, [location.key]);
+
+  useEffect(() => {
     if ('Notification' in window && Notification.permission === 'default') {
       setShowNotifBanner(true);
     }
@@ -112,6 +163,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     navigate('/create', { state: { editAd: ad } });
   };
 
+  const openCopy = (ad: Ad) => {
+    navigate('/create', { state: { editAd: ad, mode: 'copy' } });
+  };
+
   const getStatusStyle = (status: AdStatus) => {
     switch (status) {
       case AdStatus.PUBLISHED: return 'bg-green-50 text-green-700 border-green-200';
@@ -133,6 +188,11 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     const matchSector = filters.sector === 'All' || ad.sector === filters.sector;
     return matchStatus && matchCountry && matchDept && matchSector;
   });
+
+  // Debug logs
+  console.log('Total ads:', ads.length);
+  console.log('Filtered ads:', filteredAds.length);
+  console.log('Current filters:', filters);
 
   if (loading) return <div className="flex justify-center items-center h-96"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
@@ -181,7 +241,9 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
            <div className="flex justify-between items-start mb-4">
               <div>
                   <p className="text-sm font-medium text-slate-300 uppercase tracking-wide">{t('dash.kpi.budget')}</p>
-                  <h3 className="text-3xl font-extrabold mt-1">--</h3>
+                  <h3 className="text-3xl font-extrabold mt-1">
+                    {totalSpent.toLocaleString('fr-FR')}€
+                  </h3>
               </div>
               <div className="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center text-white">
                   <Wallet className="w-5 h-5" />
@@ -335,6 +397,13 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                                         <Pencil className="w-4 h-4" />
                                     </button>
                                     <button 
+                                        onClick={() => openCopy(ad)}
+                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
+                                        title="Copier"
+                                    >
+                                        <Copy className="w-4 h-4" />
+                                    </button>
+                                    <button 
                                         onClick={() => openDeleteModal(ad.id)}
                                         className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
                                         title="Supprimer"
@@ -424,6 +493,71 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                    </div>
                  ))}
               </div>
+           </div>
+
+           {/* Transactions History */}
+           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+              <div className="flex justify-between items-center mb-6">
+                <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                    <Wallet className="w-5 h-5 text-indigo-500" />
+                    Transactions
+                </h3>
+                {transactions.length > 3 && (
+                  <button
+                    onClick={() => setShowTransactions(!showTransactions)}
+                    className="text-xs text-primary font-medium hover:underline"
+                  >
+                    {showTransactions ? 'Voir moins' : 'Voir tout'}
+                  </button>
+                )}
+              </div>
+
+              {transactions.length === 0 ? (
+                <div className="text-center py-8 text-slate-400 text-sm">
+                  Aucune transaction pour le moment
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {transactions.slice(0, showTransactions ? transactions.length : 3).map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-indigo-50 text-primary flex items-center justify-center">
+                          <Wallet className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-slate-800 text-sm">
+                            {tx.credits} Crédits
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {new Date(tx.createdAt).toLocaleDateString('fr-FR', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric'
+                            })}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-bold text-slate-900">
+                          {Number(tx.amount).toLocaleString('fr-FR')}€
+                        </p>
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
+                          tx.status === 'COMPLETED'
+                            ? 'bg-green-100 text-green-700'
+                            : tx.status === 'REFUNDED'
+                            ? 'bg-red-100 text-red-700'
+                            : 'bg-amber-100 text-amber-700'
+                        }`}>
+                          {tx.status === 'COMPLETED' ? 'Payé' : tx.status === 'REFUNDED' ? 'Remboursé' : 'En attente'}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
            </div>
         </div>
       </div>

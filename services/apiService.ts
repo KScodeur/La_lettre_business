@@ -162,7 +162,7 @@ export const apiService = {
       request(`/admin/transactions/${id}/refund`, { method: "PATCH" }),
   },
   ads: {
-    list: () => request<Ad[]>("/ads"),
+    list: () => request<Ad[]>("/ads", { cache: "no-store" }),
     create: (payload: Partial<Ad>) =>
       request<Ad>("/ads", { method: "POST", body: JSON.stringify(payload) }),
     update: (id: string, payload: Partial<Ad>) =>
@@ -219,15 +219,20 @@ export const apiService = {
     adStats: (id: string) => request(`/analytics/ads/${id}`),
   },
   checkout: {
-    pack: (packId: string, promoCode?: string) =>
+    pack: (packId: string, promoCode?: string, returnTo?: string) =>
       request<{ checkoutUrl: string }>("/checkout/pack", {
         method: "POST",
-        body: JSON.stringify({ packId, promoCode }),
+        body: JSON.stringify({ packId, promoCode, returnTo }),
       }),
     upsell: (adId: string) =>
       request<{ checkoutUrl: string }>("/checkout/upsell", {
         method: "POST",
         body: JSON.stringify({ adId }),
+      }),
+    confirm: (sessionId: string) =>
+      request<{ status: string }>("/checkout/confirm", {
+        method: "POST",
+        body: JSON.stringify({ sessionId }),
       }),
   },
   uploads: {

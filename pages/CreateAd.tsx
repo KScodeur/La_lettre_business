@@ -47,8 +47,10 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
-  const editAd = (location.state as { editAd?: Ad } | null)?.editAd;
-  const isEditing = Boolean(editAd?.id);
+  const routeState = location.state as { editAd?: Ad; mode?: 'edit' | 'copy' } | null;
+  const sourceAd = routeState?.editAd;
+  const mode = routeState?.mode ?? (sourceAd ? 'edit' : 'create');
+  const isEditing = mode === 'edit' && Boolean(sourceAd?.id);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadingAI, setLoadingAI] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -82,28 +84,28 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const currencies: Record<string, string> = { 'France': '€', 'USA': '$', 'UK': '£', 'Suisse': 'CHF' };
 
   useEffect(() => {
-    if (!editAd) return;
-    const departments = editAd.department
-      ? editAd.department.split(',').map((value) => value.trim()).filter(Boolean)
+    if (!sourceAd) return;
+    const departments = sourceAd.department
+      ? sourceAd.department.split(',').map((value) => value.trim()).filter(Boolean)
       : [];
-    const country = editAd.country || 'France';
+    const country = sourceAd.country || 'France';
     const currency = currencies[country] || '€';
     setCampaignType(departments.length > 1 ? 'network' : 'spot');
     setFormData((prev) => ({
       ...prev,
-      campaignName: editAd.title || prev.campaignName,
-      title: editAd.title || '',
-      body: editAd.body || '',
+      campaignName: sourceAd.title || prev.campaignName,
+      title: sourceAd.title || '',
+      body: sourceAd.body || '',
       country,
       selectedDepartments: departments.length > 0 ? departments : prev.selectedDepartments,
-      sector: editAd.sector || prev.sector,
+      sector: sourceAd.sector || prev.sector,
       price: prev.price,
       currency,
-      cta: editAd.ctaText || prev.cta,
-      targetUrl: editAd.targetUrl || '',
-      imageUrl: editAd.imageUrl || editAd.image || '',
+      cta: sourceAd.ctaText || prev.cta,
+      targetUrl: sourceAd.targetUrl || '',
+      imageUrl: sourceAd.imageUrl || sourceAd.image || '',
     }));
-  }, [editAd]);
+  }, [sourceAd]);
 
   const estimatedAudience = useMemo(() => {
     return formData.selectedDepartments.reduce((acc, code) => {
@@ -119,6 +121,14 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
       country, 
       currency: currencies[country] || '€',
       selectedDepartments: [] 
+    }));
+  };
+
+  const handleCampaignNameChange = (value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      campaignName: value,
+      title: isEditing ? value : prev.title,
     }));
   };
 
@@ -204,8 +214,8 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
         const trimmedTargetUrl = formData.targetUrl.trim();
         const trimmedCta = formData.cta.trim();
         const trimmedCountry = formData.country.trim();
-        if (isEditing && editAd) {
-          await apiService.ads.update(editAd.id, {
+        if (isEditing && sourceAd) {
+          await apiService.ads.update(sourceAd.id, {
             title: formData.title,
             body: formData.body,
             department: formData.selectedDepartments.join(', '),
@@ -322,8 +332,8 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                       type="text" 
                       placeholder="Ex: Summer Sales"
                       className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none transition font-medium"
-                      value={formData.campaignName}
-                      onChange={e => setFormData({...formData, campaignName: e.target.value})}
+                      value={isEditing ? formData.title : formData.campaignName}
+                      onChange={e => handleCampaignNameChange(e.target.value)}
                     />
                 </div>
 

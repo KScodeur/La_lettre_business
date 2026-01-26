@@ -42,16 +42,34 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
 
   useEffect(() => {
       if (searchParams.get('success') !== '1') return;
-      const returnTo = sessionStorage.getItem('pricing:returnTo');
+      const queryReturnTo = searchParams.get('returnTo');
+      const returnTo = queryReturnTo || sessionStorage.getItem('pricing:returnTo');
+      if (queryReturnTo) {
+          sessionStorage.setItem('pricing:returnTo', queryReturnTo);
+      }
+      const sessionId = searchParams.get('session_id');
       const message = "Achat confirme. Vos credits ont ete mis a jour.";
       setSuccessMsg(message);
       sessionStorage.setItem('flash', message);
       const updateUser = async () => {
           try {
+              // Confirm payment with backend to ensure credits are added
+              // This acts as a fallback in case webhook hasn't processed yet
+              if (sessionId) {
+                  await apiService.checkout.confirm(sessionId);
+              }
+              // Refresh user data to get updated credits
               const me = await apiService.users.getMe();
               onUpdateUser(me);
-          } catch {
-              // Ignore refresh errors here; user can reload manually.
+          } catch (error) {
+              console.error("Error confirming payment:", error);
+              // Even if confirm fails, try to refresh user data
+              try {
+                  const me = await apiService.users.getMe();
+                  onUpdateUser(me);
+              } catch {
+                  // Ignore refresh errors here; user can reload manually.
+              }
           }
           if (returnTo && returnTo !== location.pathname) {
               sessionStorage.removeItem('pricing:returnTo');
@@ -104,7 +122,11 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
       if (returnTo) {
           sessionStorage.setItem('pricing:returnTo', returnTo);
       }
-      const checkout = await apiService.checkout.pack(pack.id, appliedPromo?.code);
+      const checkout = await apiService.checkout.pack(
+        pack.id,
+        appliedPromo?.code,
+        returnTo ?? undefined,
+      );
       window.location.href = checkout.checkoutUrl;
     } catch {
       setPurchasing(null);

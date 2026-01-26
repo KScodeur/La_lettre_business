@@ -22,6 +22,8 @@ export interface User {
   avatarInitials: string;
   companyName?: string;
   vatNumber?: string;
+  siret?: string;
+  address?: string;
   status?: 'ACTIVE' | 'BANNED';
   joinedDate?: string;
   totalSpent?: number;
@@ -36,7 +38,9 @@ export interface Ad {
   status: AdStatus;
   clicks: number;
   ctr: number;
-  date: string;
+  createdAt: string;
+  updatedAt: string;
+  imageUrl?: string;
   image?: string;
   ctaText?: string;
   country?: string;
@@ -44,6 +48,8 @@ export interface Ad {
   isPremium?: boolean;
   userEmail?: string;
   targetUrl?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface Transaction {

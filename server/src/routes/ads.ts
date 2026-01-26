@@ -62,10 +62,10 @@ adsRouter.get("/", requireAuth, async (req, res, next) => {
     const ads = await prisma.ad.findMany({
       where: {
         userId,
-        status: typeof status === "string" ? status : undefined,
-        country: typeof country === "string" ? country : undefined,
-        department: typeof department === "string" ? department : undefined,
-        sector: typeof sector === "string" ? sector : undefined,
+        status: (typeof status === "string" && status) ? status : undefined,
+        country: (typeof country === "string" && country) ? country : undefined,
+        department: (typeof department === "string" && department) ? department : undefined,
+        sector: (typeof sector === "string" && sector) ? sector : undefined,
       },
       orderBy: { createdAt: "desc" },
     });

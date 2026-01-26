@@ -8,6 +8,173 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id           String               @id @default(uuid())
+  email        String               @unique
+  passwordHash String
+  name         String
+  role         UserRole             @default(ADVERTISER)
+  credits      Int                  @default(0)
+  avatar       String?
+  companyName  String?
+  vatNumber    String?
+  siret        String?
+  address      String?
+  status       UserStatus           @default(ACTIVE)
+  joinedAt     DateTime             @default(now())
+  totalSpent   Int                  @default(0)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  ads          Ad[]
+  resetTokens  PasswordResetToken[]
+  transactions Transaction[]
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id])
+}
+
+model Ad {
+  id              String           @id @default(uuid())
+  userId          String
+  title           String
+  body            String
+  department      String
+  sector          String
+  status          AdStatus         @default(PENDING)
+  clicks          Int              @default(0)
+  ctr             Float            @default(0)
+  imageUrl        String?
+  ctaText         String?
+  country         String           @default("France")
+  isPremium       Boolean          @default(false)
+  targetUrl       String?
+  startDate       DateTime?
+  endDate         DateTime?
+  dailyClicks     Json?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  user            User             @relation(fields: [userId], references: [id])
+  variants        AdVariant[]
+  newsletterItems NewsletterItem[]
+}
+
+model AdVariant {
+  id            String   @id @default(uuid())
+  adId          String
+  title         String
+  body          String
+  cta           String
+  generatedByAi Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  ad            Ad       @relation(fields: [adId], references: [id])
+}
+
+model Pack {
+  id           String        @id @default(uuid())
+  name         String        @unique
+  description  String
+  price        Int
+  credits      Int
+  isPopular    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  features     PackFeature[]
+  transactions Transaction[]
+}
+
+model PackFeature {
+  id        String   @id @default(uuid())
+  packId    String
+  label     String
+  createdAt DateTime @default(now())
+  pack      Pack     @relation(fields: [packId], references: [id])
+}
+
+model PromoCode {
+  id             String    @id @default(uuid())
+  code           String    @unique
+  type           PromoType
+  value          Int
+  maxUses        Int?
+  currentUses    Int       @default(0)
+  expirationDate DateTime?
+  active         Boolean   @default(true)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Transaction {
+  id        String            @id @default(uuid())
+  userId    String
+  packId    String?
+  amount    Int
+  credits   Int
+  status    TransactionStatus @default(COMPLETED)
+  provider  String?
+  createdAt DateTime          @default(now())
+  pack      Pack?             @relation(fields: [packId], references: [id])
+  user      User              @relation(fields: [userId], references: [id])
+}
+
+model NewsletterConfig {
+  id        String          @id @default(uuid())
+  country   String          @unique
+  frequency String
+  day       String
+  time      String
+  timezone  String
+  active    Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  jobs      NewsletterJob[]
+}
+
+model NewsletterJob {
+  id          String           @id @default(uuid())
+  configId    String
+  scheduledAt DateTime
+  sentAt      DateTime?
+  status      String
+  createdAt   DateTime         @default(now())
+  items       NewsletterItem[]
+  config      NewsletterConfig @relation(fields: [configId], references: [id])
+}
+
+model NewsletterItem {
+  id          String             @id @default(uuid())
+  jobId       String
+  type        NewsletterItemType
+  adId        String?
+  affiliateId String?
+  position    Int
+  createdAt   DateTime           @default(now())
+  ad          Ad?                @relation(fields: [adId], references: [id])
+  affiliate   AffiliateOffer?    @relation(fields: [affiliateId], references: [id])
+  job         NewsletterJob      @relation(fields: [jobId], references: [id])
+}
+
+model AffiliateOffer {
+  id              String           @id @default(uuid())
+  title           String
+  body            String
+  ctaText         String
+  targetUrl       String
+  imageUrl        String?
+  countries       String[]
+  active          Boolean          @default(true)
+  priority        Int              @default(5)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  newsletterItems NewsletterItem[]
+}
+
 enum UserRole {
   ADMIN
   ADVERTISER
@@ -42,192 +209,4 @@ enum TransactionStatus {
 enum NewsletterItemType {
   CLIENT
   AFFILIATE
-}
-
-model User {
-  id           String        @id @default(uuid())
-  email        String        @unique
-  passwordHash String
-  name         String
-  role         UserRole      @default(ADVERTISER)
-  credits      Int           @default(0)
-  avatar       String?
-  companyName  String?
-  vatNumber    String?
-  status       UserStatus    @default(ACTIVE)
-  joinedAt     DateTime      @default(now())
-  totalSpent   Int           @default(0)
-
-  ads          Ad[]
-  transactions Transaction[]
-  resetTokens  PasswordResetToken[]
-
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-}
-
-model PasswordResetToken {
-  id        String   @id @default(uuid())
-  userId    String
-  tokenHash String
-  expiresAt DateTime
-  usedAt    DateTime?
-
-  user      User     @relation(fields: [userId], references: [id])
-
-  createdAt DateTime @default(now())
-}
-
-model Ad {
-  id            String            @id @default(uuid())
-  userId        String
-  title         String
-  body          String
-  department    String
-  sector        String
-  status        AdStatus          @default(PENDING)
-  clicks        Int               @default(0)
-  ctr           Float             @default(0)
-  imageUrl      String?
-  ctaText       String?
-  country       String            @default("France")
-  isPremium     Boolean           @default(false)
-  targetUrl     String?
-  startDate     DateTime?
-  endDate       DateTime?
-  dailyClicks   Json?
-
-  user          User              @relation(fields: [userId], references: [id])
-  variants      AdVariant[]
-  newsletterItems NewsletterItem[]
-
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-}
-
-model AdVariant {
-  id            String    @id @default(uuid())
-  adId          String
-  title         String
-  body          String
-  cta           String
-  generatedByAi Boolean   @default(false)
-
-  ad            Ad        @relation(fields: [adId], references: [id])
-
-  createdAt     DateTime  @default(now())
-}
-
-model Pack {
-  id          String        @id @default(uuid())
-  name        String        @unique
-  description String
-  price       Int
-  credits     Int
-  isPopular   Boolean       @default(false)
-
-  features    PackFeature[]
-  transactions Transaction[]
-
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-}
-
-model PackFeature {
-  id       String @id @default(uuid())
-  packId   String
-  label    String
-
-  pack     Pack   @relation(fields: [packId], references: [id])
-
-  createdAt DateTime @default(now())
-}
-
-model PromoCode {
-  id             String    @id @default(uuid())
-  code           String    @unique
-  type           PromoType
-  value          Int
-  maxUses        Int?
-  currentUses    Int       @default(0)
-  expirationDate DateTime?
-  active         Boolean   @default(true)
-
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-}
-
-model Transaction {
-  id         String            @id @default(uuid())
-  userId     String
-  packId     String?
-  amount     Int
-  credits    Int
-  status     TransactionStatus @default(COMPLETED)
-  provider   String?
-
-  user       User              @relation(fields: [userId], references: [id])
-  pack       Pack?             @relation(fields: [packId], references: [id])
-
-  createdAt  DateTime          @default(now())
-}
-
-model NewsletterConfig {
-  id        String   @id @default(uuid())
-  country   String   @unique
-  frequency String
-  day       String
-  time      String
-  timezone  String
-  active    Boolean  @default(true)
-
-  jobs      NewsletterJob[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
-
-model NewsletterJob {
-  id          String             @id @default(uuid())
-  configId    String
-  scheduledAt DateTime
-  sentAt      DateTime?
-  status      String
-
-  config      NewsletterConfig  @relation(fields: [configId], references: [id])
-  items       NewsletterItem[]
-
-  createdAt   DateTime           @default(now())
-}
-
-model NewsletterItem {
-  id           String            @id @default(uuid())
-  jobId        String
-  type         NewsletterItemType
-  adId         String?
-  affiliateId  String?
-  position     Int
-
-  job          NewsletterJob     @relation(fields: [jobId], references: [id])
-  ad           Ad?               @relation(fields: [adId], references: [id])
-  affiliate    AffiliateOffer?   @relation(fields: [affiliateId], references: [id])
-
-  createdAt    DateTime          @default(now())
-}
-
-model AffiliateOffer {
-  id         String   @id @default(uuid())
-  title      String
-  body       String
-  ctaText    String
-  targetUrl  String
-  imageUrl   String?
-  countries  String[]
-  active     Boolean  @default(true)
-  priority   Int      @default(5)
-
-  newsletterItems NewsletterItem[]
-
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
 }
