@@ -114,7 +114,3 @@ Puis explore le code en profondeur. Bonne exploration ! 🚀
 
 ### Option 4 : Manuel
 Suivre les étapes du prompt vous-même avec les outils de recherche de fichiers.
-
----
-
-*Version courte créée pour usage rapide*
