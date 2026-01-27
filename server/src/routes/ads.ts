@@ -90,6 +90,7 @@ const adSchema = z.object({
   imageUrl: z.string().optional(),
   startDate: z.string().datetime().optional(),
   endDate: z.string().datetime().optional(),
+  price: z.number().int().optional(),
 });
 
 adsRouter.post("/", requireAuth, async (req, res, next) => {
@@ -121,6 +122,7 @@ adsRouter.post("/", requireAuth, async (req, res, next) => {
         targetUrl: payload.targetUrl,
           startDate: payload.startDate ? new Date(payload.startDate) : undefined,
           endDate: payload.endDate ? new Date(payload.endDate) : undefined,
+          price: payload.price,
         },
       });
     });

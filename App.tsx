@@ -16,6 +16,7 @@ const CreateAd = React.lazy(() => import('./pages/CreateAd'));
 const Pricing = React.lazy(() => import('./pages/Pricing'));
 const Login = React.lazy(() => import('./pages/Login'));
 const Admin = React.lazy(() => import('./pages/Admin'));
+const CreateAffiliate = React.lazy(() => import('./pages/CreateAffiliate'));
 const Upsell = React.lazy(() => import('./pages/Upsell'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 const Unauthorized = React.lazy(() => import('./pages/Unauthorized'));
@@ -124,6 +125,12 @@ const App = () => {
               <Route path="/admin/:tab" element={
                 <ProtectedAdminRoute user={user} onLogout={handleLogout}>
                   <Admin />
+                </ProtectedAdminRoute>
+              } />
+
+              <Route path="/admin/create-affiliate" element={
+                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+                  <CreateAffiliate />
                 </ProtectedAdminRoute>
               } />
 

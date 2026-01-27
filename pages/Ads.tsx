@@ -154,6 +154,7 @@ const Ads: React.FC<AdsProps> = ({ user }) => {
               <tr>
                 <th className="px-6 py-4">{t('dash.table.ad')}</th>
                 <th className="px-6 py-4">{t('dash.table.target')}</th>
+                <th className="px-6 py-4">Prix</th>
                 <th className="px-6 py-4">{t('dash.table.trend')} (7j)</th>
                 <th className="px-6 py-4">{t('dash.table.perf')}</th>
                 <th className="px-6 py-4">{t('common.status')}</th>
@@ -190,6 +191,15 @@ const Ads: React.FC<AdsProps> = ({ user }) => {
                         </span>
                         {ad.country && <span className="text-[10px] text-slate-400 ml-1">{ad.country}</span>}
                       </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      {ad.price ? (
+                        <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-sm font-bold bg-green-50 text-green-700 border border-green-200">
+                          {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(ad.price)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 text-sm">--</span>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <div className="h-10 w-24">
@@ -324,6 +334,8 @@ const Ads: React.FC<AdsProps> = ({ user }) => {
                 campaignName={viewAd.title}
                 body={viewAd.body}
                 imageUrl={viewAd.imageUrl || viewAd.image}
+                price={viewAd.price?.toString()}
+                currency="€"
                 cta={viewAd.ctaText || 'En savoir plus'}
                 targetUrl={viewAd.targetUrl}
                 country={viewAd.country || 'France'}

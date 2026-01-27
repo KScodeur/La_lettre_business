@@ -2,6 +2,9 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import multer from "multer";
+import csvParser from "csv-parser";
+import { Readable } from "stream";
 
 export const affiliatesRouter = Router();
 
@@ -22,6 +25,20 @@ affiliatesRouter.get("/", async (_req, res, next) => {
   try {
     const offers = await prisma.affiliateOffer.findMany({ orderBy: { priority: "asc" } });
     return res.json(offers);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+affiliatesRouter.get("/:id", async (req, res, next) => {
+  try {
+    const offer = await prisma.affiliateOffer.findUnique({
+      where: { id: req.params.id },
+    });
+    if (!offer) {
+      return res.status(404).json({ message: "Affiliate offer not found" });
+    }
+    return res.json(offer);
   } catch (error) {
     return next(error);
   }
@@ -65,6 +82,133 @@ affiliatesRouter.delete("/:id", requireAuth, requireAdmin, async (req, res, next
   try {
     await prisma.affiliateOffer.delete({ where: { id: req.params.id } });
     return res.status(204).send();
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// Configuration de l'upload CSV
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB max
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype === 'text/csv' ||
+        file.mimetype === 'application/csv' ||
+        file.originalname.endsWith('.csv')) {
+      cb(null, true);
+    } else {
+      cb(new Error('Seuls les fichiers CSV sont autorises'));
+    }
+  }
+});
+
+// Schema de validation pour une ligne CSV
+const csvRowSchema = z.object({
+  title: z.string().min(3).max(200),
+  body: z.string().min(10).max(2000),
+  cta: z.string().min(2).max(50).default("En savoir plus"),
+  url: z.string().url(),
+  image: z.string().url().optional(),
+  countries: z.string().default("All"),
+  departments: z.string().default("All"),
+  priority: z.string().default("5").transform((val) => {
+    const parsed = parseInt(val, 10);
+    if (isNaN(parsed)) return 5;
+    return Math.max(1, Math.min(10, parsed));
+  }),
+  active: z.string().default("true").transform((val) => val.toLowerCase() === 'true'),
+  rotation: z.string().default("true").transform((val) => val.toLowerCase() !== 'false'),
+});
+
+// Import CSV
+affiliatesRouter.post("/import/csv", requireAuth, requireAdmin, upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: "Aucun fichier fourni" });
+    }
+
+    const results: any[] = [];
+    const errors: { row: number; error: string; data: any }[] = [];
+
+    // Parser le CSV
+    const buffer = req.file.buffer;
+    const stream = Readable.from(buffer.toString('utf-8'));
+
+    await new Promise<void>((resolve, reject) => {
+      stream
+        .pipe(csvParser({ separator: ',', skipLines: 0 }))
+        .on('data', (data) => results.push(data))
+        .on('end', () => resolve())
+        .on('error', reject);
+    });
+
+    if (results.length === 0) {
+      return res.status(400).json({ error: "Le fichier CSV est vide" });
+    }
+
+    // Valider et créer les affiliations
+    const created = [];
+    const skipped = [];
+
+    for (let i = 0; i < results.length; i++) {
+      const row = results[i];
+      try {
+        // Nettoyer les valeurs
+        const cleanRow: Record<string, string> = {};
+        for (const [key, value] of Object.entries(row)) {
+          cleanRow[key.trim()] = String(value).trim();
+        }
+
+        const validated = csvRowSchema.parse(cleanRow);
+
+        // Parser les pays et départements
+        const countries = validated.countries === 'All'
+          ? ['All']
+          : validated.countries.split(',').map(s => s.trim()).filter(Boolean);
+        const departments = validated.departments === 'All'
+          ? ['All']
+          : validated.departments.split(',').map(s => s.trim()).filter(Boolean);
+
+        const offer = await prisma.affiliateOffer.create({
+          data: {
+            title: validated.title,
+            body: validated.body,
+            ctaText: validated.cta,
+            targetUrl: validated.url,
+            imageUrl: validated.image,
+            countries: countries.length > 0 ? countries : ['All'],
+            departments: departments.length > 0 ? departments : ['All'],
+            priority: validated.priority,
+            active: validated.active,
+            rotationEnabled: validated.rotation,
+          },
+        });
+        created.push(offer);
+      } catch (error) {
+        if (error instanceof z.ZodError) {
+          errors.push({
+            row: i + 1,
+            error: error.issues.map((e: any) => `${e.path.join('.')}: ${e.message}`).join(', '),
+            data: row,
+          });
+        } else {
+          errors.push({
+            row: i + 1,
+            error: error instanceof Error ? error.message : 'Erreur inconnue',
+            data: row,
+          });
+        }
+      }
+    }
+
+    return res.status(200).json({
+      success: true,
+      total: results.length,
+      created: created.length,
+      skipped: errors.length,
+      offers: created,
+      errors: errors.length > 0 ? errors : undefined,
+    });
   } catch (error) {
     return next(error);
   }

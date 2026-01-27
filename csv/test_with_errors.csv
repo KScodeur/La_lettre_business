@@ -1,0 +1,11 @@
+title,body,cta,url,image,countries,departments,priority,active,rotation
+Offre Valide 1,Cette offre est parfaitement valide et devrait être importée sans problème.,En savoir plus,https://example.com/valid1,https://example.com/img1.jpg,France,33,5,true,true
+Titre Court,Cette offre a un titre trop court et devrait générer une erreur,Voir,https://example.com/error1,https://example.com/img2.jpg,France,75,3,true,true
+Offre Valide 2,Deuxième offre valide pour confirmer que l'import fonctionne correctement.,Découvrir,https://example.com/valid2,https://example.com/img3.jpg,All,All,4,true,true
+URL Invalide,Cette offre a une URL invalide qui ne respecte pas le format URL,Acheter,ceci-nest-pas-une-url,https://example.com/img4.jpg,France,69,2,true,true
+Offre Sans Body Enough,Le body est trop court,Commander,https://example.com/error2,https://example.com/img5.jpg,France,13,3,true,true
+Offre Valide 3,Troisième offre valide avec tous les champs optionnels renseignés.,S'inscrire,https://example.com/valid3,https://example.com/img6.jpg,France,All,1,true,false
+Priorité Invalide,Cette offre a une priorité invalide qui sera corrigée automatiquement,Voir,https://example.com/error3,https://example.com/img7.jpg,France,92,15,true,true
+Offre Valide 4,Quatrième offre valide pour tester le rafraîchissement de la liste.,En profiter,https://example.com/valid4,https://example.com/img8.jpg,All,33,75,69,5,true,true
+Image Invalide,Cette offre a une URL d'image invalide,Explorer,https://example.com/error4,not-an-image-url,France,31,3,true,true
+Offre Valide 5,Cinquième et dernière offre valide. Toutes les offres valides devraient être créées.,Commencer,https://example.com/valid5,https://example.com/img9.jpg,All,All,2,true,true

@@ -37,6 +37,7 @@ interface LayoutProps {
 const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [flashMsg, setFlashMsg] = useState('');
+  const [flashType, setFlashType] = useState<'success' | 'error' | 'info'>('success');
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
@@ -50,7 +51,19 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   useEffect(() => {
     const msg = sessionStorage.getItem('flash');
     if (!msg) return;
-    setFlashMsg(msg);
+    try {
+      const parsed = JSON.parse(msg) as { message?: string; type?: 'success' | 'error' | 'info' };
+      if (parsed && parsed.message) {
+        setFlashMsg(parsed.message);
+        setFlashType(parsed.type || 'success');
+      } else {
+        setFlashMsg(msg);
+        setFlashType('success');
+      }
+    } catch {
+      setFlashMsg(msg);
+      setFlashType('success');
+    }
     sessionStorage.removeItem('flash');
     const timeout = setTimeout(() => setFlashMsg(''), 5000);
     return () => clearTimeout(timeout);
@@ -260,7 +273,15 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
         <div className="flex-1 overflow-y-auto overflow-x-hidden p-6">
           <div className="max-w-7xl mx-auto">
             {flashMsg && (
-              <div className="mb-6 bg-green-50 border border-green-200 text-green-700 rounded-xl px-4 py-3 font-semibold">
+              <div
+                className={`mb-6 rounded-xl px-4 py-3 font-semibold border ${
+                  flashType === 'error'
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : flashType === 'info'
+                    ? 'bg-blue-50 border-blue-200 text-blue-700'
+                    : 'bg-green-50 border-green-200 text-green-700'
+                }`}
+              >
                 {flashMsg}
               </div>
             )}

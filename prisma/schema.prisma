@@ -47,6 +47,7 @@ model Ad {
   body            String
   department      String
   sector          String
+  price           Int?
   status          AdStatus         @default(PENDING)
   clicks          Int              @default(0)
   ctr             Float            @default(0)
@@ -111,16 +112,17 @@ model PromoCode {
 }
 
 model Transaction {
-  id        String            @id @default(uuid())
-  userId    String
-  packId    String?
-  amount    Int
-  credits   Int
-  status    TransactionStatus @default(COMPLETED)
-  provider  String?
-  createdAt DateTime          @default(now())
-  pack      Pack?             @relation(fields: [packId], references: [id])
-  user      User              @relation(fields: [userId], references: [id])
+  id          String            @id @default(uuid())
+  userId      String
+  packId      String?
+  amount      Int
+  credits     Int
+  status      TransactionStatus @default(COMPLETED)
+  provider    String?
+  providerRef String?           @map("providerRef")
+  createdAt   DateTime          @default(now())
+  pack        Pack?             @relation(fields: [packId], references: [id])
+  user        User              @relation(fields: [userId], references: [id])
 }
 
 model NewsletterConfig {

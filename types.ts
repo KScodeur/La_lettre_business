@@ -35,6 +35,7 @@ export interface Ad {
   body: string;
   department: string;
   sector: string;
+  price?: number;
   status: AdStatus;
   clicks: number;
   ctr: number;
@@ -50,6 +51,7 @@ export interface Ad {
   targetUrl?: string;
   startDate?: string;
   endDate?: string;
+  price?: number;
 }
 
 export interface Transaction {
@@ -84,6 +86,17 @@ export interface InventoryStat {
   booked: number;
   fillRate: number;
   revenue: number;
+}
+
+export interface FillRateData {
+  department: string;
+  departmentName: string;
+  clientAds: number;
+  affiliateOffers: number;
+  totalAvailable: number;
+  maxSlots: number;
+  fillRate: number;
+  status: 'OK' | 'WARNING' | 'FULL';
 }
 
 export interface Pack {

@@ -105,8 +105,10 @@ export const createApp = () => {
     },
   });
   app.use((req, res, next) => {
-    // Skip CSRF for webhooks and auth routes that use JWT
-    if (req.path.startsWith("/webhooks") || req.path.startsWith("/auth/")) {
+    // Skip CSRF for webhooks, auth routes, and CSV import that use JWT
+    if (req.path.startsWith("/webhooks") ||
+        req.path.startsWith("/auth/") ||
+        req.path.startsWith("/affiliates/import")) {
       return next();
     }
     return csrfProtection(req, res, next);

@@ -18,7 +18,7 @@ import {
   Lightbulb,
   ArrowRight
 } from 'lucide-react';
-import { apiService } from '../services/apiService';
+import { apiService, resolveAssetUrl } from '../services/apiService';
 import { aiService } from '../services/aiService';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Ad, User } from '../types';
@@ -51,10 +51,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const sourceAd = routeState?.editAd;
   const mode = routeState?.mode ?? (sourceAd ? 'edit' : 'create');
   const isEditing = mode === 'edit' && Boolean(sourceAd?.id);
+  const isCopy = mode === 'copy';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [loadingAI, setLoadingAI] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   
   // Enhanced State
   const [campaignType, setCampaignType] = useState<'spot' | 'network'>('spot');
@@ -82,6 +84,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const [generatedVariants, setGeneratedVariants] = useState<any[]>([]);
 
   const currencies: Record<string, string> = { 'France': '€', 'USA': '$', 'UK': '£', 'Suisse': 'CHF' };
+  const toDateInputValue = (value?: string) => {
+    if (!value) return '';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toISOString().split('T')[0];
+  };
 
   useEffect(() => {
     if (!sourceAd) return;
@@ -90,22 +98,29 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
       : [];
     const country = sourceAd.country || 'France';
     const currency = currencies[country] || '€';
+    const copyPrefix = '-copy';
+    const baseTitle = sourceAd.title || '';
+    const copyTitle = isCopy ? `${copyPrefix} ${baseTitle}`.trim() : baseTitle;
+    const startDate = toDateInputValue(sourceAd.startDate);
+    const endDate = toDateInputValue(sourceAd.endDate);
     setCampaignType(departments.length > 1 ? 'network' : 'spot');
     setFormData((prev) => ({
       ...prev,
-      campaignName: sourceAd.title || prev.campaignName,
-      title: sourceAd.title || '',
+      campaignName: copyTitle || prev.campaignName,
+      title: copyTitle,
       body: sourceAd.body || '',
       country,
       selectedDepartments: departments.length > 0 ? departments : prev.selectedDepartments,
       sector: sourceAd.sector || prev.sector,
-      price: prev.price,
+      price: sourceAd.price?.toString() || prev.price,
       currency,
       cta: sourceAd.ctaText || prev.cta,
       targetUrl: sourceAd.targetUrl || '',
       imageUrl: sourceAd.imageUrl || sourceAd.image || '',
+      startDate: startDate || '',
+      endDate: endDate || '',
     }));
-  }, [sourceAd]);
+  }, [sourceAd, isCopy]);
 
   const estimatedAudience = useMemo(() => {
     return formData.selectedDepartments.reduce((acc, code) => {
@@ -188,6 +203,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   };
 
   const handleSubmit = async () => {
+     setSubmitError('');
      if (!formData.title || !formData.body || !formData.sector) {
         alert("Veuillez remplir le titre, le texte et le secteur.");
         return;
@@ -226,7 +242,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
             imageUrl,
             startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
             endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
+            price: formData.price ? parseInt(formData.price, 10) : undefined,
           });
+          sessionStorage.setItem('flash', JSON.stringify({
+            type: 'success',
+            message: "Annonce mise a jour avec succes.",
+          }));
           navigate('/ads');
           return;
         }
@@ -235,7 +256,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
           setIsPublishing(false);
           return;
         }
-        const created = await apiService.ads.create({
+       const created = await apiService.ads.create({
           ...formData,
           imageUrl,
           ctaText: trimmedCta || undefined,
@@ -244,15 +265,26 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
           department: formData.selectedDepartments.join(', '),
           startDate: formData.startDate ? new Date(formData.startDate).toISOString() : undefined,
           endDate: formData.endDate ? new Date(formData.endDate).toISOString() : undefined,
+          price: formData.price ? parseInt(formData.price, 10) : undefined,
         });
        if (user) {
          onUpdateUser({ ...user, credits: Math.max(0, user.credits - 1) });
        }
        localStorage.setItem('last_ad_id', created.id);
+       sessionStorage.setItem('flash', JSON.stringify({
+         type: 'success',
+         message: "Annonce publiee avec succes.",
+       }));
        navigate('/upsell');
 
      } catch (error) {
-       alert("Erreur lors de la publication.");
+       console.error('Error saving ad:', error);
+       const message = error instanceof Error ? error.message : "Erreur lors de la publication.";
+       setSubmitError(message);
+       sessionStorage.setItem('flash', JSON.stringify({
+         type: 'error',
+         message,
+       }));
        setIsPublishing(false);
      }
   };
@@ -283,6 +315,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                  </div>
             </div>
         </div>
+
+        {submitError && (
+          <div className="mb-6 bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-3 font-semibold max-w-3xl">
+            {submitError}
+          </div>
+        )}
 
         <div className="space-y-8 max-w-3xl">
 
@@ -558,7 +596,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
                         
                         {formData.imageUrl ? (
                             <div className="relative h-48 w-full group-hover:opacity-90 transition">
-                                <img src={formData.imageUrl} alt="Preview" className="h-full w-full object-contain rounded-lg shadow-sm" />
+                                <img src={resolveAssetUrl(formData.imageUrl)} alt="Preview" className="h-full w-full object-contain rounded-lg shadow-sm" />
                             </div>
                         ) : (
                             <div className="space-y-3">

@@ -1,0 +1,11 @@
+title,body,cta,url,image,countries,departments,priority,active,rotation
+Offre Nationale France,Cette offre est disponible dans toute la France métropolitaine. Profitez de nos avantages exclusifs partout en France.,En savoir plus,https://example.com/national-fr,https://example.com/fr.jpg,France,All,3,true,true
+Offre Île-de-France,Offre exclusive pour les habitants de l'Île-de-France. Paris et sa région bénéficient de conditions privilégiées.,Découvrir,https://example.com/paris-region,https://example.com/paris.jpg,France,75,77,78,91,92,93,94,95,2,true,true
+Offre Région Sud,Profitez du soleil avec nos offres exceptionnelles dans le sud de la France. PACA et Occitanie.,Voir l'offre,https://example.com/sud,https://example.com/sud.jpg,France,06,13,83,84,4,true,true
+Offre Bordeaux,Bordeaux et sa Gironde bénéficient d'une offre exclusive. Vins, gastronomie et culture à prix réduits.,Profiter,https://example.com/bordeaux,https://example.com/bdx.jpg,France,33,1,true,false
+Offre Lyon,Offres spéciales pour la région lyonnaise. Capital de la gastronomie avec des tarifs préférentiels.,Explorer,https://example.com/lyon,https://example.com/lyon.jpg,France,69,38,42,69,5,true,true
+Offre Belgique,Promo exclusive pour la Belgique. Livraison rapide partout en Belgique.,Commander,https://example.com/belgique,https://example.com/be.jpg,Belgique,All,3,true,true
+Offre Suisse Romande,Offres spéciales pour la Suisse romande. Genève, Lausanne, Neuchâtel et environs.,Découvrir,https://example.com/suisse,https://example.com/ch.jpg,Suisse,All,4,true,true
+Offre Multi-Pays,Disponible en France, Belgique et Suisse. Une offre internationale sans frontières.,En profiter,https://example.com/international,https://example.com/world.jpg,France,Belgique,Suisse,All,2,true,true
+Service Premium,Accédez à notre service premium avec des avantages exclusifs. Support prioritaire 24/7 inclus.,S'abonner,https://example.com/premium,https://example.com/premium.jpg,All,All,1,true,true
+Pack Découverte,Découvrez tous nos services avec ce pack d'essai. Sans engagement et satisfait ou remboursé.,Essayer,https://example.com/decouverte,https://example.com/decouverte.jpg,All,All,10,true,false

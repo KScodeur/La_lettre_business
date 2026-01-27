@@ -4,7 +4,7 @@ import { prisma } from "../db/prisma.js";
 import { requireAdmin, requireAuth } from "../middleware/auth.js";
 import { config } from "../config.js";
 import { createNewsletterQueue } from "../queues/newsletterQueue.js";
-import { sendNewsletterEmail } from "../services/newsletterService.js";
+import { buildNewsletterHtml, sendNewsletterEmail } from "../services/newsletterService.js";
 
 export const newslettersRouter = Router();
 
@@ -118,7 +118,10 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
         department: { contains: payload.departmentCode },
       },
       take: maxSlots,
-      orderBy: { createdAt: "desc" },
+      orderBy: [
+        { isPremium: "desc" },  // Premium en premier
+        { createdAt: "desc" },  // Puis plus récents
+      ],
     });
 
     const items = ads.map((ad) => ({ type: "CLIENT", data: ad }));
@@ -133,6 +136,57 @@ newslettersRouter.post("/preview", requireAuth, requireAdmin, async (req, res, n
     }
 
     return res.json(items);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+newslettersRouter.post("/preview-html", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = z
+      .object({
+        departmentCode: z.string().min(2),
+        country: z.string().min(2),
+      })
+      .parse(req.body);
+
+    const maxSlots = 10;
+    const ads = await prisma.ad.findMany({
+      where: {
+        status: { in: ["PUBLISHED", "SCHEDULED"] },
+        country: payload.country,
+        department: { contains: payload.departmentCode },
+      },
+      take: maxSlots,
+      orderBy: [
+        { isPremium: "desc" },  // Premium en premier
+        { createdAt: "desc" },  // Puis plus récents
+      ],
+    });
+
+    const items = ads.map((ad) => ({ type: "CLIENT" as const, ad }));
+    if (items.length < maxSlots) {
+      const affiliates = await selectAffiliateOffers(
+        payload.country,
+        payload.departmentCode,
+        maxSlots - items.length,
+        false,
+      );
+      affiliates.forEach((offer) => items.push({ type: "AFFILIATE" as const, affiliate: offer }));
+    }
+
+    const html = buildNewsletterHtml({
+      id: "preview",
+      configId: "preview",
+      scheduledAt: new Date(),
+      sentAt: null,
+      status: "PREVIEW",
+      createdAt: new Date(),
+      config: { country: payload.country },
+      items,
+    } as any);
+
+    return res.json({ html });
   } catch (error) {
     return next(error);
   }
@@ -162,7 +216,10 @@ newslettersRouter.post("/send", requireAuth, requireAdmin, async (req, res, next
         department: { contains: payload.departmentCode },
       },
       take: maxSlots,
-      orderBy: { createdAt: "desc" },
+      orderBy: [
+        { isPremium: "desc" },  // Premium en premier
+        { createdAt: "desc" },  // Puis plus récents
+      ],
     });
 
     const items = ads.map((ad) => ({ type: "CLIENT" as const, adId: ad.id }));

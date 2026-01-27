@@ -1,18 +1,18 @@
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { 
-  Shield, 
-  Users, 
-  AlertCircle, 
-  CheckCircle, 
-  TrendingUp, 
-  Search, 
-  Filter, 
-  MoreVertical, 
-  Ban, 
-  Gift, 
-  X, 
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import {
+  Shield,
+  Users,
+  AlertCircle,
+  CheckCircle,
+  TrendingUp,
+  Search,
+  Filter,
+  MoreVertical,
+  Ban,
+  Gift,
+  X,
   DollarSign,
   FileText,
   MapPin,
@@ -39,35 +39,19 @@ import {
   Activity,
   CreditCard,
   PieChart as PieIcon,
-  LayoutGrid
+  LayoutGrid,
+  Upload,
+  Download,
+  FileSpreadsheet
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie, Legend, ComposedChart, Line } from 'recharts';
-import { apiService } from '../services/apiService';
-import { Ad, AdStatus, InventoryStat, Transaction, User, UserRole, Pack, PromoCode, PromoType, NewsletterConfig, AffiliateOffer, NewsletterPreviewItem } from '../types';
+import { apiService, API_BASE } from '../services/apiService';
+import { Ad, AdStatus, InventoryStat, Transaction, User, UserRole, Pack, PromoCode, PromoType, NewsletterConfig, AffiliateOffer, NewsletterPreviewItem, FillRateData } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
+import CsvImportModal from '../components/CsvImportModal';
 
 // --- MOCK DATA FOR CHARTS ---
-const REVENUE_DATA = [
-  { name: 'Jan', value: 4000 },
-  { name: 'Feb', value: 5200 },
-  { name: 'Mar', value: 4800 },
-  { name: 'Apr', value: 6100 },
-  { name: 'May', value: 7500 },
-  { name: 'Jun', value: 8900 },
-  { name: 'Jul', value: 12450 },
-];
-
-const ADS_DISTRIBUTION_DATA = [
-  { name: 'Spot Local', value: 65, color: '#4F46E5' },
-  { name: 'Network', value: 35, color: '#F59E0B' },
-];
-
-const SECTOR_DISTRIBUTION = [
-  { name: 'Immobilier', value: 45, color: '#4F46E5' }, // Indigo
-  { name: 'Services B2B', value: 25, color: '#10B981' }, // Emerald
-  { name: 'Tech / SaaS', value: 20, color: '#F59E0B' }, // Amber
-  { name: 'Finance', value: 10, color: '#6366F1' }, // Indigo-400
-];
+// Les données sont maintenant chargées dynamiquement depuis l'API
 
 // --- SUB COMPONENTS ---
 
@@ -123,10 +107,11 @@ const FillRateBar = ({ percentage }: { percentage: number }) => {
 const Admin = () => {
   const { tab } = useParams<{ tab: string }>();
   const activeTab = (tab || 'overview') as 'overview' | 'inventory' | 'newsletters' | 'offers' | 'moderation' | 'users' | 'finance';
-  
+  const navigate = useNavigate();
+
   const [loading, setLoading] = useState(true);
   const { t } = useLanguage();
-  
+
   // Data State
   const [users, setUsers] = useState<User[]>([]);
   const [topClients, setTopClients] = useState<User[]>([]);
@@ -134,13 +119,20 @@ const Admin = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [inventory, setInventory] = useState<InventoryStat[]>([]);
   const [inventoryPeriod, setInventoryPeriod] = useState<'next_week' | 'next_month'>('next_week');
+  const [fillRateData, setFillRateData] = useState<FillRateData[]>([]);
   const [packs, setPacks] = useState<Pack[]>([]);
   const [promos, setPromos] = useState<PromoCode[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
-  
+
+  // Analytics state
+  const [revenueData, setRevenueData] = useState<Array<{ name: string; value: number }>>([]);
+  const [adsDistributionData, setAdsDistributionData] = useState<Array<{ name: string; value: number; color: string }>>([]);
+  const [sectorDistributionData, setSectorDistributionData] = useState<Array<{ name: string; value: number; color: string }>>([]);
+
   const [newsletterConfigs, setNewsletterConfigs] = useState<NewsletterConfig[]>([]);
   const [affiliates, setAffiliates] = useState<AffiliateOffer[]>([]);
   const [generatedPreview, setGeneratedPreview] = useState<NewsletterPreviewItem[]>([]);
+  const [previewHtml, setPreviewHtml] = useState('');
   const [previewDepartment, setPreviewDepartment] = useState('33');
   const [previewCountry, setPreviewCountry] = useState('France');
 
@@ -148,26 +140,19 @@ const Admin = () => {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [creditAmount, setCreditAmount] = useState(1);
   const [actionLoading, setActionLoading] = useState(false);
-  
+
   const [packModalOpen, setPackModalOpen] = useState(false);
   const [promoModalOpen, setPromoModalOpen] = useState(false);
   const [editingPack, setEditingPack] = useState<Pack | null>(null);
-  const [affiliateModalOpen, setAffiliateModalOpen] = useState(false);
-  
+
   const [packForm, setPackForm] = useState<Partial<Pack>>({ name: '', price: 0, credits: 1, description: '', features: [], isPopular: false });
   const [promoForm, setPromoForm] = useState<Partial<PromoCode>>({ code: '', type: PromoType.PERCENT, value: 10, maxUses: undefined, expirationDate: undefined, active: true, currentUses: 0 });
-  const [affiliateForm, setAffiliateForm] = useState<Partial<AffiliateOffer>>({
-    title: '',
-    body: '',
-    ctaText: '',
-    targetUrl: '',
-    imageUrl: '',
-    countries: ['All'],
-    departments: ['All'],
-    active: true,
-    priority: 5,
-    rotationEnabled: true,
-  });
+
+  // CSV Import state
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvImportResult, setCsvImportResult] = useState<{ total: number; created: number; skipped: number; errors?: any[] } | null>(null);
+  const [csvImporting, setCsvImporting] = useState(false);
 
   const resetPackForm = () => {
       setEditingPack(null);
@@ -182,23 +167,28 @@ const Admin = () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [u, p, pr, nc, aff, adList, txs] = await Promise.all([
+      const [u, p, pr, nc, aff, adList, txs, fr, analytics, topC, inv] = await Promise.all([
           apiService.users.list(),
           apiService.packs.list(),
           apiService.promos.list(),
           apiService.newsletters.configs(),
           apiService.affiliates.list(),
           apiService.admin.listAds(),
-          apiService.admin.listTransactions()
+          apiService.admin.listTransactions(),
+          apiService.admin.fillRate(),
+          apiService.admin.analytics(),
+          apiService.admin.topClients(),
+          apiService.admin.inventory(inventoryPeriod),
       ]);
       setUsers(u);
-      setTopClients([]);
+      setTopClients(topC);
       setAds(adList.map((ad: any) => ({
         id: ad.id,
         title: ad.title,
         body: ad.body,
         department: ad.department,
         sector: ad.sector,
+        price: ad.price,
         status: ad.status,
         clicks: ad.clicks,
         ctr: ad.ctr,
@@ -222,7 +212,8 @@ const Admin = () => {
           packName: tx.pack?.name ?? 'N/A'
         }))
       );
-      setInventory([]);
+      setInventory(inv);
+      setFillRateData(fr);
       setPacks(p.map(pack => ({
         ...pack,
         features: pack.features.map(feature => feature.label)
@@ -230,12 +221,17 @@ const Admin = () => {
       setPromos(pr);
       setNewsletterConfigs(nc);
       setAffiliates(aff);
+
+      // Analytics data
+      setRevenueData(analytics.revenue);
+      setAdsDistributionData(analytics.adsDistribution);
+      setSectorDistributionData(analytics.sectorDistribution);
     } catch (error) {
       setLoadError('Chargement impossible. Verifiez la connexion ou le serveur.');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [inventoryPeriod]);
 
   useEffect(() => {
     loadData();
@@ -318,25 +314,12 @@ const Admin = () => {
        setPromos(prev => prev.filter(p => p.id !== id));
   };
 
-  const handleSaveAffiliate = async () => {
-      setActionLoading(true);
-      const newAff: AffiliateOffer = {
-          id: `aff_${Math.random().toString(36).substr(2, 9)}`,
-          title: affiliateForm.title || '',
-          body: affiliateForm.body || '',
-          ctaText: affiliateForm.ctaText || 'Voir',
-          targetUrl: affiliateForm.targetUrl || '',
-          imageUrl: affiliateForm.imageUrl || undefined,
-          countries: affiliateForm.countries || ['All'],
-          departments: affiliateForm.departments || ['All'],
-          active: affiliateForm.active ?? true,
-          priority: Number(affiliateForm.priority),
-          rotationEnabled: affiliateForm.rotationEnabled ?? true,
-      };
-      const saved = await apiService.affiliates.save(newAff);
-      setAffiliates(prev => [...prev, saved as AffiliateOffer]);
-      setAffiliateModalOpen(false);
-      setActionLoading(false);
+  const handleEditAffiliate = (aff: AffiliateOffer) => {
+      navigate('/admin/create-affiliate', { state: { editAffiliate: aff, returnTab: activeTab } });
+  };
+
+  const handleCreateAffiliate = () => {
+      navigate('/admin/create-affiliate', { state: { returnTab: activeTab } });
   };
 
   const handleDeleteAffiliate = async (id: string) => {
@@ -357,11 +340,76 @@ const Admin = () => {
   };
 
   const generatePreview = async () => {
-      setGeneratedPreview([]); // Clear old
+      setGeneratedPreview([]);
+      setPreviewHtml('');
       setActionLoading(true);
-      const items = await apiService.newsletters.preview(previewDepartment, previewCountry);
+      const [items, htmlResult] = await Promise.all([
+        apiService.newsletters.preview(previewDepartment, previewCountry),
+        apiService.newsletters.previewHtml(previewDepartment, previewCountry),
+      ]);
       setGeneratedPreview(items as any);
+      const normalizedHtml = htmlResult.html.replace(
+        /src="\/uploads\//g,
+        `src="${API_BASE}/uploads/`,
+      );
+      setPreviewHtml(normalizedHtml);
       setActionLoading(false);
+  };
+
+  // CSV Import handlers
+  const handleCsvImport = async (file: File) => {
+      setCsvImporting(true);
+      setCsvImportResult(null);
+      try {
+          const formData = new FormData();
+          formData.append('file', file);
+
+          const response = await fetch(`${API_BASE}/affiliates/import/csv`, {
+              method: 'POST',
+              headers: {
+                  'Authorization': `Bearer ${localStorage.getItem('token')}`,
+              },
+              body: formData,
+          });
+
+          if (!response.ok) {
+              const error = await response.json();
+              throw new Error(error.error || 'Erreur lors de l\'import');
+          }
+
+          const result = await response.json();
+          setCsvImportResult(result);
+
+          // Rafraîchir la liste des affiliations si succès
+          if (result.created > 0) {
+              const updatedAffiliates = await apiService.affiliates.list();
+              setAffiliates(updatedAffiliates);
+          }
+      } catch (error) {
+          console.error('CSV Import error:', error);
+          alert(error instanceof Error ? error.message : 'Erreur lors de l\'import');
+      } finally {
+          setCsvImporting(false);
+      }
+  };
+
+  const downloadCsvTemplate = () => {
+      const headers = ['title', 'body', 'cta', 'url', 'image', 'countries', 'departments', 'priority', 'active', 'rotation'];
+      const example = [
+          'Offre Spéciale -50%', 'Découvrez notre offre exceptionnelle sur tous nos produits', 'En savoir plus', 'https://example.com/offer1', 'https://example.com/img1.jpg', 'France', 'All', '1', 'true', 'true',
+          'Vente Privée', 'Accès exclusif à nos ventes privées jusqu\'à dimanche minuit', 'Voir l\'offre', 'https://example.com/sale', 'https://example.com/img2.jpg', 'All', '33,75,69', '3', 'true', 'true',
+      ];
+
+      const csvContent = [
+          headers.join(','),
+          example.join(','),
+      ].join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'affiliations_template.csv';
+      link.click();
   };
 
   if (loading) return <div className="flex h-96 items-center justify-center"><Loader2 className="w-10 h-10 animate-spin text-indigo-600"/></div>;
@@ -426,7 +474,7 @@ const Admin = () => {
                       </div>
                       <div className="h-72">
                           <ResponsiveContainer width="100%" height="100%">
-                              <AreaChart data={REVENUE_DATA}>
+                              <AreaChart data={revenueData}>
                                   <defs>
                                       <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                                           <stop offset="5%" stopColor="#10B981" stopOpacity={0.1}/>
@@ -454,7 +502,7 @@ const Admin = () => {
                           <ResponsiveContainer width="100%" height="100%">
                                <PieChart>
                                   <Pie
-                                    data={ADS_DISTRIBUTION_DATA}
+                                    data={adsDistributionData}
                                     cx="50%"
                                     cy="50%"
                                     innerRadius={60}
@@ -462,7 +510,7 @@ const Admin = () => {
                                     paddingAngle={5}
                                     dataKey="value"
                                   >
-                                      {ADS_DISTRIBUTION_DATA.map((entry, index) => (
+                                      {adsDistributionData.map((entry, index) => (
                                           <Cell key={`cell-${index}`} fill={entry.color} />
                                       ))}
                                   </Pie>
@@ -633,7 +681,7 @@ const Admin = () => {
                           <ResponsiveContainer width="100%" height="100%">
                                <PieChart>
                                   <Pie
-                                    data={SECTOR_DISTRIBUTION}
+                                    data={sectorDistributionData}
                                     cx="50%"
                                     cy="50%"
                                     innerRadius={60}
@@ -641,7 +689,7 @@ const Admin = () => {
                                     paddingAngle={5}
                                     dataKey="value"
                                   >
-                                      {SECTOR_DISTRIBUTION.map((entry, index) => (
+                                      {sectorDistributionData.map((entry, index) => (
                                           <Cell key={`cell-${index}`} fill={entry.color} />
                                       ))}
                                   </Pie>
@@ -717,6 +765,84 @@ const Admin = () => {
                       </table>
                   </div>
               </div>
+
+              {/* Fill Rate Dashboard Table */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+                      <div>
+                          <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                              <LayoutGrid className="w-5 h-5 text-indigo-500"/>
+                              Taux de Remplissage par Département
+                          </h3>
+                          <p className="text-sm text-slate-500 mt-1">Annonces clients (BLEU) + Affiliations admin (VERT)</p>
+                      </div>
+                      <button
+                        onClick={() => apiService.admin.fillRate().then(setFillRateData)}
+                        className="text-xs font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-1"
+                      >
+                          <Shuffle className="w-3 h-3"/>
+                          Rafraîchir
+                      </button>
+                  </div>
+                  <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
+                      <table className="w-full text-left text-sm">
+                          <thead className="bg-slate-50 text-slate-500 uppercase font-semibold text-xs border-b border-slate-200 sticky top-0">
+                              <tr>
+                                  <th className="px-4 py-3">Département</th>
+                                  <th className="px-4 py-3 text-center">Clients</th>
+                                  <th className="px-4 py-3 text-center">Affiliations</th>
+                                  <th className="px-4 py-3 text-center">Total</th>
+                                  <th className="px-4 py-4 w-1/4">Taux de Remplissage</th>
+                                  <th className="px-4 py-3 text-right">Statut</th>
+                              </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                              {fillRateData.map((item) => (
+                                  <tr key={item.department} className="hover:bg-slate-50/50 transition">
+                                      <td className="px-4 py-3">
+                                          <div className="flex items-center gap-2">
+                                              <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center font-bold text-slate-600 text-xs">
+                                                  {item.department}
+                                              </div>
+                                              <span className="font-bold text-slate-900 text-xs">{item.departmentName}</span>
+                                          </div>
+                                      </td>
+                                      <td className="px-4 py-3 text-center">
+                                          <span className="bg-indigo-50 text-indigo-700 text-xs font-bold px-2 py-1 rounded inline-block">
+                                              {item.clientAds}
+                                          </span>
+                                      </td>
+                                      <td className="px-4 py-3 text-center">
+                                          <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-2 py-1 rounded inline-block">
+                                              {item.affiliateOffers}
+                                          </span>
+                                      </td>
+                                      <td className="px-4 py-3 text-center font-bold text-slate-900">
+                                          {item.totalAvailable} / {item.maxSlots}
+                                      </td>
+                                      <td className="px-4 py-3">
+                                          <div className="flex flex-col gap-1">
+                                              <div className="flex justify-between text-xs font-bold text-slate-600">
+                                                  <span>{item.fillRate}%</span>
+                                              </div>
+                                              <FillRateBar percentage={item.fillRate} />
+                                          </div>
+                                      </td>
+                                      <td className="px-4 py-3 text-right">
+                                          {item.status === 'FULL' ? (
+                                              <span className="bg-red-100 text-red-700 px-2 py-1 rounded text-xs font-bold">Complet</span>
+                                          ) : item.status === 'WARNING' ? (
+                                              <span className="bg-amber-100 text-amber-700 px-2 py-1 rounded text-xs font-bold">Critique</span>
+                                          ) : (
+                                              <span className="bg-green-100 text-green-700 px-2 py-1 rounded text-xs font-bold">Disponible</span>
+                                          )}
+                                      </td>
+                                  </tr>
+                              ))}
+                          </tbody>
+                      </table>
+                  </div>
+              </div>
           </div>
       )}
 
@@ -780,33 +906,31 @@ const Admin = () => {
                                    {t('admin.affiliate.title')}
                                </h3>
                            </div>
-                           <button 
-                             onClick={() => {
-                                 setAffiliateForm({
-                                   title: '',
-                                   body: '',
-                                   ctaText: '',
-                                   targetUrl: '',
-                                   imageUrl: '',
-                                   countries: ['All'],
-                                   departments: ['All'],
-                                   active: true,
-                                   priority: 5,
-                                   rotationEnabled: true,
-                                 });
-                                 setAffiliateModalOpen(true);
-                             }}
-                             className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 shadow-sm"
-                            >
-                               <Plus className="w-4 h-4 text-slate-600"/>
-                           </button>
+                           <div className="flex items-center gap-2">
+                               <button
+                                 onClick={() => setCsvModalOpen(true)}
+                                 className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-lg hover:bg-emerald-100 shadow-sm"
+                                 title="Importer CSV"
+                               >
+                                   <Upload className="w-4 h-4"/>
+                               </button>
+                               <button
+                                 onClick={handleCreateAffiliate}
+                                 className="p-2 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 shadow-sm"
+                                >
+                                   <Plus className="w-4 h-4 text-slate-600"/>
+                               </button>
+                           </div>
                       </div>
                       <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
                           {affiliates.map(aff => (
                               <div key={aff.id} className="p-4 hover:bg-slate-50/50">
                                   <div className="flex justify-between items-start mb-2">
                                       <h4 className="font-bold text-slate-900 text-sm">{aff.title}</h4>
-                                      <button onClick={() => handleDeleteAffiliate(aff.id)} className="text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4"/></button>
+                                      <div className="flex items-center gap-2">
+                                          <button onClick={() => handleEditAffiliate(aff)} className="text-slate-400 hover:text-indigo-600"><Edit className="w-4 h-4"/></button>
+                                          <button onClick={() => handleDeleteAffiliate(aff.id)} className="text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4"/></button>
+                                      </div>
                                   </div>
                                   <p className="text-xs text-slate-500 line-clamp-2 mb-3">{aff.body}</p>
                                   <div className="flex items-center gap-2">
@@ -867,31 +991,15 @@ const Admin = () => {
 
                       {/* Preview Container */}
                       <div className="bg-slate-100 rounded-xl border border-slate-200 p-4 min-h-[400px]">
-                          {generatedPreview.length > 0 ? (
+                          {previewHtml ? (
                               <div className="bg-white rounded-lg shadow-sm overflow-hidden">
                                   <div className="p-4 bg-slate-50 border-b border-slate-100 text-center">
                                       <p className="text-xs text-slate-500 uppercase font-bold tracking-widest">Aperçu Newsletter</p>
                                   </div>
-                                  <div className="divide-y divide-slate-100">
-                                      {generatedPreview.map((item, i) => (
-                                          <div key={i} className={`p-4 ${item.type === 'AFFILIATE' ? 'bg-amber-50/30' : 'bg-white'}`}>
-                                              <div className="flex items-center gap-2 mb-2">
-                                                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded uppercase ${item.type === 'CLIENT' ? 'bg-indigo-100 text-indigo-700' : 'bg-amber-100 text-amber-700'}`}>
-                                                      {item.type === 'CLIENT' ? 'Annonceur' : 'Partenaire'}
-                                                  </span>
-                                                  {item.type === 'CLIENT' && (item.data as Ad).isPremium && (
-                                                      <span className="text-[10px] font-bold bg-yellow-100 text-yellow-700 px-1.5 py-0.5 rounded uppercase">Premium</span>
-                                                  )}
-                                              </div>
-                                              <h4 className="font-bold text-slate-900 text-sm mb-1">{(item.data as any).title}</h4>
-                                              <p className="text-xs text-slate-500 line-clamp-2">{(item.data as any).body}</p>
-                                          </div>
-                                      ))}
-                                  </div>
-                                  <div className="p-4 bg-slate-50 border-t border-slate-100 text-center">
-                                      <p className="text-xs text-green-600 font-bold">
-                                          Taux de remplissage : 100%
-                                      </p>
+                                  <div className="p-4 bg-white">
+                                      <div className="bg-slate-50 rounded-xl border border-slate-200 p-4">
+                                          <div dangerouslySetInnerHTML={{ __html: previewHtml }} />
+                                      </div>
                                   </div>
                               </div>
                           ) : (
@@ -1303,120 +1411,15 @@ const Admin = () => {
           </div>
       )}
 
-      {affiliateModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-              <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl p-6">
-                  <div className="flex justify-between items-start mb-6">
-                      <div>
-                          <h3 className="text-lg font-bold text-slate-900">Nouvelle offre interne</h3>
-                          <p className="text-sm text-slate-500">Remplissage automatique des newsletters.</p>
-                      </div>
-                      <button onClick={() => setAffiliateModalOpen(false)} className="text-slate-400 hover:text-slate-600">
-                          <X className="w-5 h-5" />
-                      </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
-                        placeholder="Titre"
-                        value={affiliateForm.title || ''}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, title: e.target.value }))}
-                      />
-                      <textarea
-                        rows={4}
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
-                        placeholder="Texte de l'offre"
-                        value={affiliateForm.body || ''}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, body: e.target.value }))}
-                      />
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
-                        placeholder="CTA (ex: Voir l'offre)"
-                        value={affiliateForm.ctaText || ''}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, ctaText: e.target.value }))}
-                      />
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
-                        placeholder="URL de destination"
-                        value={affiliateForm.targetUrl || ''}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, targetUrl: e.target.value }))}
-                      />
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
-                        placeholder="URL de l'image (optionnel)"
-                        value={affiliateForm.imageUrl || ''}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, imageUrl: e.target.value }))}
-                      />
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
-                        placeholder="Pays (ex: France, Belgique, All)"
-                        value={(affiliateForm.countries || []).join(', ')}
-                        onChange={(e) => {
-                          const countries = e.target.value
-                            .split(',')
-                            .map(value => value.trim())
-                            .filter(Boolean);
-                          setAffiliateForm(prev => ({ ...prev, countries: countries.length > 0 ? countries : ['All'] }));
-                        }}
-                      />
-                      <input
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm md:col-span-2"
-                        placeholder="Departements (ex: 75, 33, All)"
-                        value={(affiliateForm.departments || []).join(', ')}
-                        onChange={(e) => {
-                          const departments = e.target.value
-                            .split(',')
-                            .map(value => value.trim())
-                            .filter(Boolean);
-                          setAffiliateForm(prev => ({ ...prev, departments: departments.length > 0 ? departments : ['All'] }));
-                        }}
-                      />
-                      <input
-                        type="number"
-                        min="1"
-                        max="10"
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
-                        placeholder="Priorite (1-10)"
-                        value={affiliateForm.priority ?? 5}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, priority: Number(e.target.value) }))}
-                      />
-                      <select
-                        className="p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
-                        value={affiliateForm.rotationEnabled === false ? 'fixed' : 'rotate'}
-                        onChange={(e) => setAffiliateForm(prev => ({ ...prev, rotationEnabled: e.target.value === 'rotate' }))}
-                      >
-                        <option value="rotate">Rotation active</option>
-                        <option value="fixed">Ordre fixe</option>
-                      </select>
-                      <label className="flex items-center gap-2 text-sm text-slate-600 md:col-span-2">
-                          <input
-                            type="checkbox"
-                            checked={Boolean(affiliateForm.active)}
-                            onChange={(e) => setAffiliateForm(prev => ({ ...prev, active: e.target.checked }))}
-                          />
-                          Offre active
-                      </label>
-                  </div>
-
-                  <div className="flex justify-end gap-3 mt-6">
-                      <button
-                        onClick={() => setAffiliateModalOpen(false)}
-                        className="px-4 py-2 border border-slate-200 rounded-lg text-sm font-bold text-slate-600 hover:bg-slate-50"
-                      >
-                        Annuler
-                      </button>
-                      <button
-                        onClick={handleSaveAffiliate}
-                        disabled={actionLoading}
-                        className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-bold hover:bg-slate-800 disabled:opacity-70"
-                      >
-                        Enregistrer
-                      </button>
-                  </div>
-              </div>
-          </div>
-      )}
+      {/* CSV Import Modal */}
+      <CsvImportModal
+        isOpen={csvModalOpen}
+        onClose={() => setCsvModalOpen(false)}
+        onImport={handleCsvImport}
+        onDownloadTemplate={downloadCsvTemplate}
+        importing={csvImporting}
+        importResult={csvImportResult}
+      />
     </div>
   );
 };

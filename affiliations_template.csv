@@ -1,0 +1,5 @@
+title,body,cta,url,image,countries,departments,priority,active,rotation
+Offre Spéciale -50%,Découvrez notre offre exceptionnelle sur tous nos produits. Profitez de réductions exclusives.,En savoir plus,https://example.com/offer1,https://example.com/img1.jpg,France,All,1,true,true
+Vente Privée,L'accessVIP à nos ventes privées jusqu'à dimanche minuit. Ne manquez pas cette opportunité unique.,Voir l'offre,https://example.com/sale,https://example.com/img2.jpg,All,33,75,69,3,true,true
+Formation Pro -40%,Boostez votre carrière avec nos formations professionnelles certifiantes. Financement disponible.,Découvrir,https://example.com/training,https://example.com/img3.jpg,France,All,5,true,false
+Smartphone Promo,Promo exclusive sur les derniers smartphones. Garantie 2 ans incluse.,Commander,https://example.com/phones,https://example.com/img4.jpg,France,75,92,93,94,2,true,true

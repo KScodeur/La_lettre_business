@@ -18,6 +18,7 @@ export const notFoundHandler = (req: Request, res: Response) => {
 };
 
 export const errorHandler = (err: Error, req: Request, res: Response, _next: NextFunction) => {
+  const isProd = process.env.NODE_ENV === "production";
   if ((err as { code?: string }).code === "EBADCSRFTOKEN") {
     return res.status(403).json({
       message: "Invalid CSRF token",
@@ -45,5 +46,9 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
     Sentry.captureException(err);
   }
   req.log.error({ err }, "Unhandled error");
-  return res.status(500).json({ message: "Internal server error", requestId: req.id });
+  const response: Record<string, unknown> = { message: "Internal server error", requestId: req.id };
+  if (!isProd) {
+    response.details = { error: err.message };
+  }
+  return res.status(500).json(response);
 };

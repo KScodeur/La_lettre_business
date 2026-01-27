@@ -1,5 +1,6 @@
 import React from 'react';
 import { Globe, Image as ImageIcon } from 'lucide-react';
+import { resolveAssetUrl } from '../services/apiService';
 
 type AdPreviewProps = {
   campaignName?: string;
@@ -68,7 +69,7 @@ const AdPreview: React.FC<AdPreviewProps> = ({
         <div className="relative bg-slate-100 aspect-[1.91/1] overflow-hidden group cursor-pointer">
           {imageUrl ? (
             <img
-              src={imageUrl}
+              src={resolveAssetUrl(imageUrl)}
               alt="Ad Creative"
               className="w-full h-full object-cover transition duration-700 group-hover:scale-105"
             />

@@ -16,7 +16,13 @@ const resolveApiBase = () => {
   return envBase ?? "http://localhost:4000";
 };
 
-const API_BASE = resolveApiBase();
+export const API_BASE = resolveApiBase();
+
+export const resolveAssetUrl = (url?: string) => {
+  if (!url) return url;
+  if (url.startsWith("/uploads/")) return `${API_BASE}${url}`;
+  return url;
+};
 
 let csrfToken: string | null = null;
 
@@ -69,7 +75,8 @@ const request = async <T>(
 
   if (!response.ok) {
     const errorBody = await response.json().catch(() => ({}));
-    throw new Error(errorBody.message || `Request failed (${response.status})`);
+    const detail = errorBody.details?.error ? `: ${errorBody.details.error}` : "";
+    throw new Error((errorBody.message || `Request failed (${response.status})`) + detail);
   }
 
   if (response.status === 204) {
@@ -160,6 +167,19 @@ export const apiService = {
     listTransactions: () => request<any[]>("/admin/transactions"),
     refundTransaction: (id: string) =>
       request(`/admin/transactions/${id}/refund`, { method: "PATCH" }),
+    fillRate: (country?: string) =>
+      request<any[]>(`/admin/fill-rate${country ? `?country=${encodeURIComponent(country)}` : ""}`),
+    analytics: () =>
+      request<{
+        revenue: Array<{ name: string; value: number }>;
+        adsDistribution: Array<{ name: string; value: number; color: string }>;
+        sectorDistribution: Array<{ name: string; value: number; color: string }>;
+      }>("/admin/analytics"),
+    topClients: () => request<any[]>("/admin/top-clients"),
+    inventory: (period?: "next_week" | "next_month", country?: string) =>
+      request<any[]>(
+        `/admin/inventory?period=${period || "next_week"}${country ? `&country=${encodeURIComponent(country)}` : ""}`
+      ),
   },
   ads: {
     list: () => request<Ad[]>("/ads", { cache: "no-store" }),
@@ -189,6 +209,11 @@ export const apiService = {
       request(`/newsletters/configs/${id}`, { method: "PATCH", body: JSON.stringify(payload) }),
     preview: (departmentCode: string, country: string) =>
       request("/newsletters/preview", {
+        method: "POST",
+        body: JSON.stringify({ departmentCode, country }),
+      }),
+    previewHtml: (departmentCode: string, country: string) =>
+      request<{ html: string }>("/newsletters/preview-html", {
         method: "POST",
         body: JSON.stringify({ departmentCode, country }),
       }),
