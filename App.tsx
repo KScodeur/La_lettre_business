@@ -1,8 +1,10 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import Layout from './components/Layout';
 import { User, UserRole } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { ConfirmProvider } from './components/ConfirmDialog';
 import { apiService } from './services/apiService';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useSessionStore } from './store/sessionStore';
@@ -60,92 +62,119 @@ const App = () => {
 
   return (
     <LanguageProvider>
-      <ErrorBoundary>
-        <Router>
-          <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
-            <Routes>
-              <Route path="/" element={<Landing />} />
-              <Route path="/login" element={<Login onLogin={setUser} />} />
-              <Route path="/unauthorized" element={<Unauthorized />} />
-              
-              <Route path="/dashboard" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Dashboard user={user} />
-                </ProtectedRoute>
-              } />
-              
-              <Route path="/ads" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Ads user={user} />
-                </ProtectedRoute>
-              } />
+      <ConfirmProvider>
+        <ErrorBoundary>
+          <Router>
+            <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
+              <Routes>
+                <Route path="/" element={<Landing />} />
+                <Route path="/login" element={<Login onLogin={setUser} />} />
+                <Route path="/unauthorized" element={<Unauthorized />} />
 
-              <Route path="/stats" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Stats />
-                </ProtectedRoute>
-              } />
-              
-              <Route path="/create" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <CreateAd user={user} onUpdateUser={setUser} />
-                </ProtectedRoute>
-              } />
+                <Route path="/dashboard" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Dashboard user={user} />
+                  </ProtectedRoute>
+                } />
 
-              <Route path="/upsell" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Upsell />
-                </ProtectedRoute>
-              } />
-              
-              <Route path="/pricing" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Pricing user={user} onUpdateUser={setUser} />
-                </ProtectedRoute>
-              } />
+                <Route path="/ads" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Ads user={user} />
+                  </ProtectedRoute>
+                } />
 
-              <Route path="/billing" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Settings user={user} onUpdateUser={setUser} initialTab="billing" />
-                </ProtectedRoute>
-              } />
+                <Route path="/stats" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Stats />
+                  </ProtectedRoute>
+                } />
 
-              <Route path="/settings" element={
-                <ProtectedRoute user={user} onLogout={handleLogout}>
-                  <Settings user={user} onUpdateUser={setUser} />
-                </ProtectedRoute>
-              } />
+                <Route path="/create" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <CreateAd user={user} onUpdateUser={setUser} />
+                  </ProtectedRoute>
+                } />
 
-              {/* Admin Routes */}
-              <Route path="/admin" element={
-                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                  <Navigate to="/admin/overview" replace />
-                </ProtectedAdminRoute>
-              } />
-              <Route path="/admin/:tab" element={
-                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                  <Admin />
-                </ProtectedAdminRoute>
-              } />
+                <Route path="/upsell" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Upsell />
+                  </ProtectedRoute>
+                } />
 
-              <Route path="/admin/create-affiliate" element={
-                <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                  <CreateAffiliate />
-                </ProtectedAdminRoute>
-              } />
+                <Route path="/pricing" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Pricing user={user} onUpdateUser={setUser} />
+                  </ProtectedRoute>
+                } />
 
-              <Route
-                path="*"
-                element={
-                  !user
-                    ? <Navigate to="/" replace />
-                    : <Navigate to={user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard'} replace />
-                }
-              />
-            </Routes>
-          </Suspense>
-        </Router>
-      </ErrorBoundary>
+                <Route path="/billing" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Settings user={user} onUpdateUser={setUser} initialTab="billing" />
+                  </ProtectedRoute>
+                } />
+
+                <Route path="/settings" element={
+                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                    <Settings user={user} onUpdateUser={setUser} />
+                  </ProtectedRoute>
+                } />
+
+                {/* Admin Routes */}
+                <Route path="/admin" element={
+                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+                    <Navigate to="/admin/overview" replace />
+                  </ProtectedAdminRoute>
+                } />
+                <Route path="/admin/:tab" element={
+                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+                    <Admin />
+                  </ProtectedAdminRoute>
+                } />
+
+                <Route path="/admin/create-affiliate" element={
+                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+                    <CreateAffiliate />
+                  </ProtectedAdminRoute>
+                } />
+
+                <Route
+                  path="*"
+                  element={
+                    !user
+                      ? <Navigate to="/" replace />
+                      : <Navigate to={user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard'} replace />
+                  }
+                />
+              </Routes>
+            </Suspense>
+          </Router>
+          <Toaster
+            position="top-right"
+            reverseOrder={false}
+            toastOptions={{
+              duration: 4000,
+              style: {
+                maxWidth: '500px',
+                padding: '16px',
+                fontSize: '14px',
+                borderRadius: '8px',
+              },
+              success: {
+                iconTheme: {
+                  primary: '#10b981',
+                  secondary: '#fff',
+                },
+              },
+              error: {
+                iconTheme: {
+                  primary: '#ef4444',
+                  secondary: '#fff',
+                },
+              },
+            }}
+          />
+        </ErrorBoundary>
+      </ConfirmProvider>
     </LanguageProvider>
   );
 };

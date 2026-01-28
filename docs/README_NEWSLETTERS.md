@@ -207,6 +207,19 @@ npm run dev
 
 ---
 
+## 📤 Export du HTML pour un système d'envoi externe
+
+Si vous devez déléguer l'envoi réel à un service tiers, l'endpoint admin `GET /newsletters/:jobId/html` retourne le HTML final généré pour un job existant (voir `GET /newsletters/jobs` pour lister les `jobId`). Ajoutez `?subscriberId=<uuid>` si vous avez besoin des liens traqués personnalisés.
+
+```bash
+curl -H "Authorization: Bearer $ADMIN_TOKEN" \
+  "http://localhost:4000/newsletters/00000000-0000-0000-0000-000000000000/html"
+```
+
+Le corps de réponse est `{ "html": "<html>...</html>" }`, prêt à être envoyé vers n'importe quel système extérieur.
+
+---
+
 ## 📈 Monitoring
 
 ### Logs

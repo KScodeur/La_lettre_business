@@ -162,6 +162,20 @@
 
 ### POST /newsletters/send
 
+### GET /newsletters/:jobId/html
+**Query**
+- `subscriberId` (optional) : subscriber UUID, used to wrapp links/unsubscribe for personalization
+
+**Notes**
+- Admin auth required (same guards as `/newsletters/send`).
+
+**Response**
+```json
+{
+  "html": "<html>…</html>"
+}
+```
+
 ### GET /newsletters/jobs
 
 ## Affiliates

@@ -1,5 +1,13 @@
 
-import { Ad, PromoCode, Pack, User } from "../types";
+import {
+  Ad,
+  PromoCode,
+  Pack,
+  User,
+  NewsletterJobInfo,
+  NewsletterTemplate,
+  NewsletterAnalyticsStats,
+} from "../types";
 
 const resolveApiBase = () => {
   const envBase = import.meta.env.VITE_API_BASE_URL;
@@ -222,7 +230,39 @@ export const apiService = {
         method: "POST",
         body: JSON.stringify({ departmentCode, country }),
       }),
-    jobs: () => request<any[]>("/newsletters/jobs"),
+    jobs: () => request<NewsletterJobInfo[]>("/newsletters/jobs"),
+    templates: {
+      list: () => request<NewsletterTemplate[]>("/templates"),
+      active: () => request<NewsletterTemplate | null>("/templates/active"),
+      create: (payload: {
+        name: string;
+        slug: string;
+        description?: string;
+        html: string;
+        text?: string;
+        variables?: Record<string, unknown>;
+      }) =>
+        request<NewsletterTemplate>("/templates", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        }),
+      update: (id: string, payload: {
+        name: string;
+        slug: string;
+        description?: string;
+        html: string;
+        text?: string;
+        variables?: Record<string, unknown>;
+      }) =>
+        request<NewsletterTemplate>(`/templates/${id}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        }),
+      activate: (id: string) =>
+        request<NewsletterTemplate>(`/templates/${id}/activate`, {
+          method: "POST",
+        }),
+    },
   },
   affiliates: {
     list: () => request<any[]>("/affiliates"),
@@ -242,6 +282,7 @@ export const apiService = {
         avgCtr: number;
       }>("/analytics/overview"),
     adStats: (id: string) => request(`/analytics/ads/${id}`),
+    newsletterStats: (jobId: string) => request<NewsletterAnalyticsStats>(`/analytics/newsletter/${jobId}`),
   },
   checkout: {
     pack: (packId: string, promoCode?: string, returnTo?: string) =>

@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db/prisma.js";
-import { requireAdmin, requireAuth } from "../middleware/auth.js";
+import { requireAdmin, requireAdminImport, requireAuth } from "../middleware/auth.js";
+import { ApiError } from "../middleware/errors.js";
 import multer from "multer";
 import csvParser from "csv-parser";
 import { Readable } from "stream";
@@ -103,25 +104,28 @@ const upload = multer({
 });
 
 // Schema de validation pour une ligne CSV
+const emptyToUndefined = (value: unknown) =>
+  typeof value === "string" && value.trim() === "" ? undefined : value;
+
 const csvRowSchema = z.object({
   title: z.string().min(3).max(200),
   body: z.string().min(10).max(2000),
-  cta: z.string().min(2).max(50).default("En savoir plus"),
+  cta: z.preprocess(emptyToUndefined, z.string().min(2).max(50).default("En savoir plus")),
   url: z.string().url(),
-  image: z.string().url().optional(),
-  countries: z.string().default("All"),
-  departments: z.string().default("All"),
-  priority: z.string().default("5").transform((val) => {
+  image: z.preprocess(emptyToUndefined, z.string().url().optional()),
+  countries: z.preprocess(emptyToUndefined, z.string().default("All")),
+  departments: z.preprocess(emptyToUndefined, z.string().default("All")),
+  priority: z.preprocess(emptyToUndefined, z.string().default("5")).transform((val) => {
     const parsed = parseInt(val, 10);
     if (isNaN(parsed)) return 5;
     return Math.max(1, Math.min(10, parsed));
   }),
-  active: z.string().default("true").transform((val) => val.toLowerCase() === 'true'),
-  rotation: z.string().default("true").transform((val) => val.toLowerCase() !== 'false'),
+  active: z.preprocess(emptyToUndefined, z.string().default("true")).transform((val) => val.toLowerCase() === 'true'),
+  rotation: z.preprocess(emptyToUndefined, z.string().default("true")).transform((val) => val.toLowerCase() !== 'false'),
 });
 
 // Import CSV
-affiliatesRouter.post("/import/csv", requireAuth, requireAdmin, upload.single('file'), async (req, res, next) => {
+affiliatesRouter.post("/import/csv", requireAdminImport, upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "Aucun fichier fourni" });
@@ -132,14 +136,21 @@ affiliatesRouter.post("/import/csv", requireAuth, requireAdmin, upload.single('f
 
     // Parser le CSV
     const buffer = req.file.buffer;
-    const stream = Readable.from(buffer.toString('utf-8'));
+    const csvText = buffer.toString("utf-8");
+    const headerLine = csvText.split(/\r?\n/, 1)[0] ?? "";
+    const commaCount = (headerLine.match(/,/g) || []).length;
+    const semicolonCount = (headerLine.match(/;/g) || []).length;
+    const separator = semicolonCount > commaCount ? ";" : ",";
+    const stream = Readable.from(csvText);
 
     await new Promise<void>((resolve, reject) => {
       stream
-        .pipe(csvParser({ separator: ',', skipLines: 0 }))
+        .pipe(csvParser({ separator, skipLines: 0 }))
         .on('data', (data) => results.push(data))
         .on('end', () => resolve())
-        .on('error', reject);
+        .on('error', (error) =>
+          reject(new ApiError(400, "Fichier CSV invalide", { error: error.message }))
+        );
     });
 
     if (results.length === 0) {
@@ -148,7 +159,6 @@ affiliatesRouter.post("/import/csv", requireAuth, requireAdmin, upload.single('f
 
     // Valider et créer les affiliations
     const created = [];
-    const skipped = [];
 
     for (let i = 0; i < results.length; i++) {
       const row = results[i];
@@ -162,12 +172,14 @@ affiliatesRouter.post("/import/csv", requireAuth, requireAdmin, upload.single('f
         const validated = csvRowSchema.parse(cleanRow);
 
         // Parser les pays et départements
+        const splitList = (value: string) =>
+          value.split(/[,;|]/).map(s => s.trim()).filter(Boolean);
         const countries = validated.countries === 'All'
           ? ['All']
-          : validated.countries.split(',').map(s => s.trim()).filter(Boolean);
+          : splitList(validated.countries);
         const departments = validated.departments === 'All'
           ? ['All']
-          : validated.departments.split(',').map(s => s.trim()).filter(Boolean);
+          : splitList(validated.departments);
 
         const offer = await prisma.affiliateOffer.create({
           data: {

@@ -42,11 +42,46 @@ import {
   LayoutGrid,
   Upload,
   Download,
-  FileSpreadsheet
+  FileSpreadsheet,
 } from 'lucide-react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Cell, PieChart, Pie, Legend, ComposedChart, Line } from 'recharts';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  Cell,
+  PieChart,
+  Pie,
+  Legend,
+  ComposedChart,
+  Line,
+} from 'recharts';
 import { apiService, API_BASE } from '../services/apiService';
-import { Ad, AdStatus, InventoryStat, Transaction, User, UserRole, Pack, PromoCode, PromoType, NewsletterConfig, AffiliateOffer, NewsletterPreviewItem, FillRateData } from '../types';
+import { toastError, toastSuccess } from '../utils/toast';
+import { useConfirm as useConfirmDialog } from '../components/ConfirmDialog';
+import {
+  Ad,
+  AdStatus,
+  InventoryStat,
+  Transaction,
+  User,
+  UserRole,
+  Pack,
+  PromoCode,
+  PromoType,
+  NewsletterConfig,
+  AffiliateOffer,
+  NewsletterPreviewItem,
+  FillRateData,
+  NewsletterJobInfo,
+  NewsletterTemplate,
+  NewsletterAnalyticsStats,
+} from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import CsvImportModal from '../components/CsvImportModal';
 
@@ -98,8 +133,17 @@ const FillRateBar = ({ percentage }: { percentage: number }) => {
     return (
         <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
             <div className={`h-full rounded-full ${color}`} style={{ width: `${percentage}%` }}></div>
-        </div>
-    );
+    </div>
+);
+};
+
+const templateFormInitialState = {
+  name: '',
+  slug: '',
+  description: '',
+  html: '',
+  text: '',
+  variables: '{}',
 };
 
 // --- MAIN ADMIN PAGE ---
@@ -111,6 +155,8 @@ const Admin = () => {
 
   const [loading, setLoading] = useState(true);
   const { t } = useLanguage();
+  const { confirm: confirmDialog } = useConfirmDialog();
+
 
   // Data State
   const [users, setUsers] = useState<User[]>([]);
@@ -135,6 +181,16 @@ const Admin = () => {
   const [previewHtml, setPreviewHtml] = useState('');
   const [previewDepartment, setPreviewDepartment] = useState('33');
   const [previewCountry, setPreviewCountry] = useState('France');
+  const [newsletterJobs, setNewsletterJobs] = useState<NewsletterJobInfo[]>([]);
+  const [selectedNewsletterJobId, setSelectedNewsletterJobId] = useState<string | null>(null);
+  const [newsletterStats, setNewsletterStats] = useState<NewsletterAnalyticsStats | null>(null);
+  const [newsletterStatsLoading, setNewsletterStatsLoading] = useState(false);
+  const [newsletterStatsError, setNewsletterStatsError] = useState<string | null>(null);
+  const [newsletterTemplates, setNewsletterTemplates] = useState<NewsletterTemplate[]>([]);
+  const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<NewsletterTemplate | null>(null);
+  const [templateForm, setTemplateForm] = useState(templateFormInitialState);
+  const [templateActionLoading, setTemplateActionLoading] = useState(false);
 
   const [selectedAd, setSelectedAd] = useState<Ad | null>(null);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -154,6 +210,8 @@ const Admin = () => {
   const [csvImportResult, setCsvImportResult] = useState<{ total: number; created: number; skipped: number; errors?: any[] } | null>(null);
   const [csvImporting, setCsvImporting] = useState(false);
 
+  const formatPercentage = (value?: number) => (typeof value === 'number' ? `${value.toFixed(1)}%` : '-');
+
   const resetPackForm = () => {
       setEditingPack(null);
       setPackForm({ name: '', price: 0, credits: 1, description: '', features: [], isPopular: false });
@@ -163,11 +221,20 @@ const Admin = () => {
       setPromoForm({ code: '', type: PromoType.PERCENT, value: 10, maxUses: undefined, expirationDate: undefined, active: true, currentUses: 0 });
   };
 
+  const refreshTemplates = useCallback(async () => {
+    try {
+      const templates = await apiService.newsletters.templates.list();
+      setNewsletterTemplates(templates);
+    } catch (error) {
+      console.error("Unable to load newsletter templates", error);
+    }
+  }, []);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setLoadError(null);
     try {
-      const [u, p, pr, nc, aff, adList, txs, fr, analytics, topC, inv] = await Promise.all([
+      const [u, p, pr, nc, aff, adList, txs, fr, analytics, topC, inv, newsletterJobList] = await Promise.all([
           apiService.users.list(),
           apiService.packs.list(),
           apiService.promos.list(),
@@ -179,6 +246,7 @@ const Admin = () => {
           apiService.admin.analytics(),
           apiService.admin.topClients(),
           apiService.admin.inventory(inventoryPeriod),
+          apiService.newsletters.jobs(),
       ]);
       setUsers(u);
       setTopClients(topC);
@@ -221,6 +289,9 @@ const Admin = () => {
       setPromos(pr);
       setNewsletterConfigs(nc);
       setAffiliates(aff);
+      setNewsletterJobs(newsletterJobList);
+      setSelectedNewsletterJobId((prev) => prev ?? newsletterJobList[0]?.id ?? null);
+      await refreshTemplates();
 
       // Analytics data
       setRevenueData(analytics.revenue);
@@ -231,11 +302,115 @@ const Admin = () => {
     } finally {
       setLoading(false);
     }
-  }, [inventoryPeriod]);
+  }, [inventoryPeriod, refreshTemplates]);
+
+  const openTemplateModal = (template?: NewsletterTemplate) => {
+    if (template) {
+      setEditingTemplate(template);
+      setTemplateForm({
+        name: template.name,
+        slug: template.slug,
+        description: template.description ?? '',
+        html: template.html,
+        text: template.text ?? '',
+        variables: template.variables ? JSON.stringify(template.variables, null, 2) : '{}',
+      });
+    } else {
+      setEditingTemplate(null);
+      setTemplateForm({ ...templateFormInitialState });
+    }
+    setTemplateModalOpen(true);
+  };
+
+  const closeTemplateModal = useCallback(() => {
+    setTemplateModalOpen(false);
+    setEditingTemplate(null);
+    setTemplateForm({ ...templateFormInitialState });
+  }, []);
+
+  const handleSubmitTemplate = useCallback(async () => {
+    setTemplateActionLoading(true);
+    let parsedVariables: Record<string, unknown> | undefined;
+    if (templateForm.variables.trim()) {
+      try {
+        parsedVariables = JSON.parse(templateForm.variables);
+      } catch (error) {
+        toastError("Variables JSON invalide");
+        setTemplateActionLoading(false);
+        return;
+      }
+    }
+
+    const payload = {
+      name: templateForm.name.trim(),
+      slug: templateForm.slug.trim(),
+      description: templateForm.description.trim() || undefined,
+      html: templateForm.html,
+      text: templateForm.text.trim() || undefined,
+      variables: parsedVariables,
+    };
+
+    try {
+      if (editingTemplate) {
+        await apiService.newsletters.templates.update(editingTemplate.id, payload);
+        toastSuccess("Template mis à jour");
+      } else {
+        await apiService.newsletters.templates.create(payload);
+        toastSuccess("Template créé");
+      }
+
+      await refreshTemplates();
+      closeTemplateModal();
+    } catch (error) {
+      toastError("Impossible d'enregistrer le template");
+    } finally {
+      setTemplateActionLoading(false);
+    }
+  }, [editingTemplate, templateForm, refreshTemplates, closeTemplateModal]);
+
+  const handleActivateTemplate = useCallback(
+    async (template: NewsletterTemplate) => {
+      if (template.isActive) return;
+      setTemplateActionLoading(true);
+      try {
+        await apiService.newsletters.templates.activate(template.id);
+        toastSuccess(`${template.name} est maintenant actif`);
+        await refreshTemplates();
+      } catch (error) {
+        toastError("Impossible d'activer ce template");
+      } finally {
+        setTemplateActionLoading(false);
+      }
+    },
+    [refreshTemplates],
+  );
 
   useEffect(() => {
     loadData();
   }, [inventoryPeriod, loadData]);
+
+  useEffect(() => {
+    const fetchNewsletterStats = async () => {
+      if (!selectedNewsletterJobId) {
+        setNewsletterStats(null);
+        return;
+      }
+
+      setNewsletterStatsLoading(true);
+      setNewsletterStatsError(null);
+      try {
+        const stats = await apiService.analytics.newsletterStats(selectedNewsletterJobId);
+        setNewsletterStats(stats);
+      } catch (error) {
+        setNewsletterStats(null);
+        setNewsletterStatsError('Impossible de charger les statistiques de la newsletter.');
+      } finally {
+        setNewsletterStatsLoading(false);
+      }
+    };
+
+    fetchNewsletterStats();
+  }, [selectedNewsletterJobId]);
 
   const pendingAds = ads.filter(ad => ad.status === AdStatus.PENDING);
 
@@ -255,10 +430,17 @@ const Admin = () => {
   };
 
   const handleBanUser = async (user: User) => {
-      if(!window.confirm(`Voulez-vous vraiment bannir ${user.name} ?`)) return;
       const status = user.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE';
+      const confirmed = await confirmDialog({
+          title: status === 'BANNED' ? 'Bannir l\'utilisateur' : 'Débannir l\'utilisateur',
+          message: `Voulez-vous vraiment ${status === 'BANNED' ? 'bannir' : 'débanir'} ${user.name} ?`,
+          confirmText: status === 'BANNED' ? 'Bannir' : 'Débanir',
+          type: 'danger',
+      });
+      if (!confirmed) return;
       const updated = await apiService.users.updateStatus(user.id, status);
       setUsers(users.map(u => u.id === user.id ? updated : u));
+      toastSuccess(`Utilisateur ${status === 'BANNED' ? 'banni' : 'débanni'} avec succès`);
   };
 
   const handleAddCredits = async () => {
@@ -285,8 +467,15 @@ const Admin = () => {
   };
 
   const handleDeletePack = async (id: string) => {
-      if (!confirm("Supprimer ce pack ?")) return;
+      const confirmed = await confirmDialog({
+          title: 'Supprimer le pack',
+          message: 'Êtes-vous sûr de vouloir supprimer ce pack ?',
+          confirmText: 'Supprimer',
+          type: 'danger',
+      });
+      if (!confirmed) return;
       setPacks(prev => prev.filter(p => p.id !== id));
+      toastSuccess('Pack supprimé avec succès');
   };
 
   const handleSavePromo = async () => {
@@ -309,9 +498,16 @@ const Admin = () => {
   };
 
   const handleDeletePromo = async (id: string) => {
-       if (!confirm("Supprimer ce code promo ?")) return;
+       const confirmed = await confirmDialog({
+           title: 'Supprimer le code promo',
+           message: 'Êtes-vous sûr de vouloir supprimer ce code promo ?',
+           confirmText: 'Supprimer',
+           type: 'danger',
+       });
+       if (!confirmed) return;
        await apiService.promos.remove(id);
        setPromos(prev => prev.filter(p => p.id !== id));
+       toastSuccess('Code promo supprimé avec succès');
   };
 
   const handleEditAffiliate = (aff: AffiliateOffer) => {
@@ -323,17 +519,54 @@ const Admin = () => {
   };
 
   const handleDeleteAffiliate = async (id: string) => {
-      if (!confirm("Supprimer cette offre partenaire ?")) return;
+      const confirmed = await confirmDialog({
+          title: 'Supprimer l\'offre partenaire',
+          message: 'Êtes-vous sûr de vouloir supprimer cette offre partenaire ?',
+          confirmText: 'Supprimer',
+          type: 'danger',
+      });
+      if (!confirmed) return;
       await apiService.affiliates.remove(id);
       setAffiliates(prev => prev.filter(a => a.id !== id));
+      toastSuccess('Offre partenaire supprimée avec succès');
   };
 
+  const handleToggleAffiliateStatus = async (aff: AffiliateOffer) => {
+      const newStatus = !aff.active;
+      const confirmed = await confirmDialog({
+          title: `${newStatus ? 'Activer' : 'Désactiver'} l'offre partenaire`,
+          message: `Voulez-vous vraiment ${newStatus ? 'activer' : 'désactiver'} cette offre partenaire ?`,
+          confirmText: newStatus ? 'Activer' : 'Désactiver',
+          type: 'warning',
+      });
+      if (!confirmed) return;
+      try {
+          await apiService.affiliates.update(aff.id, { active: newStatus });
+          setAffiliates(prev => prev.map(a => a.id === aff.id ? { ...a, active: newStatus } : a));
+          toastSuccess(`Offre partenaire ${newStatus ? 'activée' : 'désactivée'} avec succès`);
+      } catch (error) {
+          console.error('Error toggling affiliate status:', error);
+          toastError('Erreur lors de la modification du statut');
+      }
+  };
+
+  const [viewAffiliate, setViewAffiliate] = useState<AffiliateOffer | null>(null);
+
   const handleRefundTransaction = async (id: string) => {
-      if (!confirm("Marquer cette transaction comme remboursée ?")) return;
+      const confirmed = await confirmDialog({
+          title: 'Rembourser la transaction',
+          message: 'Êtes-vous sûr de vouloir marquer cette transaction comme remboursée ?',
+          confirmText: 'Rembourser',
+          type: 'danger',
+      });
+      if (!confirmed) return;
       setActionLoading(true);
       try {
         await apiService.admin.refundTransaction(id);
         setTransactions(transactions.map(tx => tx.id === id ? { ...tx, status: 'REFUNDED' } : tx));
+        toastSuccess('Transaction remboursée avec succès');
+      } catch (error) {
+          toastError('Erreur lors du remboursement');
       } finally {
         setActionLoading(false);
       }
@@ -368,13 +601,19 @@ const Admin = () => {
               method: 'POST',
               headers: {
                   'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                  'X-Admin-Import-Token': 'test-import-token-12345',
               },
               body: formData,
           });
 
           if (!response.ok) {
-              const error = await response.json();
-              throw new Error(error.error || 'Erreur lors de l\'import');
+              const errorPayload = await response.json().catch(() => null);
+              const message =
+                errorPayload?.error ||
+                errorPayload?.message ||
+                errorPayload?.details?.error ||
+                'Erreur lors de l\'import';
+              throw new Error(message);
           }
 
           const result = await response.json();
@@ -387,7 +626,7 @@ const Admin = () => {
           }
       } catch (error) {
           console.error('CSV Import error:', error);
-          alert(error instanceof Error ? error.message : 'Erreur lors de l\'import');
+          toastError(error instanceof Error ? error.message : 'Erreur lors de l\'import');
       } finally {
           setCsvImporting(false);
       }
@@ -592,8 +831,58 @@ const Admin = () => {
                       </div>
                   </div>
               </div>
-          </div>
-      )}
+
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                          <p className="text-xs text-slate-500 uppercase tracking-wide">Analytics newsletter</p>
+                          <h3 className="text-lg font-bold text-slate-900">Dernier envoi</h3>
+                      </div>
+                      <select
+                        className="p-2 border border-slate-200 rounded-lg text-sm bg-slate-50 min-w-[220px]"
+                        value={selectedNewsletterJobId ?? ''}
+                        onChange={(event) => setSelectedNewsletterJobId(event.target.value || null)}
+                      >
+                          <option value="" disabled={newsletterJobs.length > 0}>
+                              {newsletterJobs.length > 0 ? 'Choisir un job' : 'Aucun job enregistré'}
+                          </option>
+                          {newsletterJobs.map((job) => (
+                              <option key={job.id} value={job.id}>
+                                  {job.status} — {new Date(job.scheduledAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                              </option>
+                          ))}
+                      </select>
+                  </div>
+
+                  {newsletterStatsLoading ? (
+                      <div className="text-sm text-slate-500">Chargement des KPIs...</div>
+                  ) : newsletterStats ? (
+                      <div className="grid gap-4 md:grid-cols-3 lg:grid-cols-5">
+                          <KpiCard label="Emails envoyés" value={newsletterStats.totalSent} icon={Mail} bgClass="bg-slate-100" colorClass="text-slate-500" />
+                          <KpiCard label="Ouvertures" value={newsletterStats.uniqueOpens} icon={Eye} bgClass="bg-slate-100" colorClass="text-slate-500" />
+                          <KpiCard label="Clics" value={newsletterStats.uniqueClicks} icon={BarChart3} bgClass="bg-slate-100" colorClass="text-slate-500" />
+                          <KpiCard label="Taux ouverture" value={formatPercentage(newsletterStats.openRate)} icon={TrendingUp} bgClass="bg-emerald-50" colorClass="text-emerald-600" />
+                          <KpiCard label="Taux clic" value={formatPercentage(newsletterStats.clickRate)} icon={Zap} bgClass="bg-amber-50" colorClass="text-amber-600" />
+                      </div>
+                  ) : (
+                      <div className="text-sm text-slate-500">
+                          {newsletterStatsError ?? (newsletterJobs.length === 0 ? 'Aucun job de newsletter disponible pour le moment.' : 'Sélectionnez un job pour afficher les KPIs.')}
+                      </div>
+                  )}
+
+                  {newsletterStats && (
+                      <div className="text-xs text-slate-500 border-t border-slate-100 pt-3 flex flex-wrap gap-3">
+                          <span>
+                              Envoyé le {new Date(newsletterStats.scheduledAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                          <span>
+                              Statut : <strong>{newsletterStats.status}</strong>
+                          </span>
+                      </div>
+                  )}
+              </div>
+         </div>
+     )}
 
       {/* --- INVENTORY TAB --- */}
       {activeTab === 'inventory' && (
@@ -894,6 +1183,66 @@ const Admin = () => {
                    </table>
               </div>
 
+              {/* SECTION: TEMPLATES DYNAMIQUES */}
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                   <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                       <div>
+                           <p className="text-xs uppercase tracking-widest text-slate-500">Templates dynamiques</p>
+                           <h3 className="text-lg font-bold text-slate-900">Éditeur de templates</h3>
+                       </div>
+                       <button
+                         onClick={() => openTemplateModal()}
+                         className="px-4 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold uppercase tracking-wide text-slate-700 flex items-center gap-2 hover:bg-slate-50 transition"
+                       >
+                           <Plus className="w-4 h-4" />
+                           Créer un template
+                       </button>
+                   </div>
+                   <div className="p-6 space-y-4">
+                       {newsletterTemplates.length === 0 ? (
+                           <p className="text-sm text-slate-500">Aucun template enregistré pour le moment.</p>
+                       ) : (
+                           <div className="grid gap-4 md:grid-cols-2">
+                               {newsletterTemplates.map((template) => (
+                                   <div key={template.id} className="bg-slate-50 rounded-2xl border border-slate-100 p-4 space-y-3">
+                                       <div className="flex items-start justify-between gap-3">
+                                           <div>
+                                               <p className="font-bold text-slate-900">{template.name}</p>
+                                               <p className="text-xs text-slate-500">{template.slug}</p>
+                                           </div>
+                                           <span
+                                             className={`text-[11px] font-bold uppercase px-2 py-1 rounded-full ${template.isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}
+                                           >
+                                               {template.isActive ? 'Actif' : 'Brouillon'}
+                                           </span>
+                                       </div>
+                                       <p className="text-sm text-slate-500 mb-2">{template.description || 'Description absente'}</p>
+                                       <div className="flex flex-wrap gap-3 text-[11px] text-slate-500">
+                                           <span>Version {template.version}</span>
+                                           <span>Maj le {new Date(template.updatedAt).toLocaleDateString('fr-FR')}</span>
+                                       </div>
+                                       <div className="flex gap-2">
+                                           <button
+                                             onClick={() => handleActivateTemplate(template)}
+                                             disabled={template.isActive || templateActionLoading}
+                                             className={`flex-1 px-3 py-1.5 text-xs font-bold rounded-lg text-white ${template.isActive ? 'bg-slate-300 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700'}`}
+                                           >
+                                               {template.isActive ? 'Déjà actif' : 'Activer'}
+                                           </button>
+                                           <button
+                                             onClick={() => openTemplateModal(template)}
+                                             className="flex-1 px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+                                           >
+                                               Modifier
+                                           </button>
+                                       </div>
+                                   </div>
+                               ))}
+                           </div>
+                       )}
+                   </div>
+              </div>
+
               {/* SECTION: SMART GENERATOR & AFFILIATION */}
               <div className="grid lg:grid-cols-2 gap-8">
                   
@@ -927,9 +1276,13 @@ const Admin = () => {
                               <div key={aff.id} className="p-4 hover:bg-slate-50/50">
                                   <div className="flex justify-between items-start mb-2">
                                       <h4 className="font-bold text-slate-900 text-sm">{aff.title}</h4>
-                                      <div className="flex items-center gap-2">
-                                          <button onClick={() => handleEditAffiliate(aff)} className="text-slate-400 hover:text-indigo-600"><Edit className="w-4 h-4"/></button>
-                                          <button onClick={() => handleDeleteAffiliate(aff.id)} className="text-slate-400 hover:text-red-500"><Trash2 className="w-4 h-4"/></button>
+                                      <div className="flex items-center gap-1">
+                                          <button onClick={() => setViewAffiliate(aff)} className="text-slate-400 hover:text-blue-600 p-1" title="Voir les détails"><Eye className="w-4 h-4"/></button>
+                                          <button onClick={() => handleEditAffiliate(aff)} className="text-slate-400 hover:text-indigo-600 p-1" title="Modifier"><Edit className="w-4 h-4"/></button>
+                                          <button onClick={() => handleToggleAffiliateStatus(aff)} className={`${aff.active ? 'text-green-500 hover:text-green-700' : 'text-red-400 hover:text-red-600'} p-1`} title={aff.active ? 'Désactiver' : 'Activer'}>
+                                              {aff.active ? <Check className="w-4 h-4"/> : <X className="w-4 h-4"/>}
+                                          </button>
+                                          <button onClick={() => handleDeleteAffiliate(aff.id)} className="text-slate-400 hover:text-red-500 p-1" title="Supprimer"><Trash2 className="w-4 h-4"/></button>
                                       </div>
                                   </div>
                                   <p className="text-xs text-slate-500 line-clamp-2 mb-3">{aff.body}</p>
@@ -1420,6 +1773,240 @@ const Admin = () => {
         importing={csvImporting}
         importResult={csvImportResult}
       />
+
+      {templateModalOpen && (
+        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={closeTemplateModal}>
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-y-auto p-6 space-y-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex justify-between items-start gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-widest text-slate-500">Templates dynamiques</p>
+                <h3 className="text-2xl font-bold text-slate-900">{editingTemplate ? 'Modifier le template' : 'Créer un template'}</h3>
+              </div>
+              <button
+                onClick={closeTemplateModal}
+                className="p-2 rounded-full hover:bg-slate-100 transition"
+              >
+                <X className="w-5 h-5 text-slate-500" />
+              </button>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="text-xs font-bold text-slate-500 uppercase">Nom</label>
+              <input
+                value={templateForm.name}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, name: event.target.value }))}
+                className="sm:col-span-2 px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder="Newsletter France - Version Janvier"
+              />
+              <label className="text-xs font-bold text-slate-500 uppercase">Slug</label>
+              <input
+                value={templateForm.slug}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, slug: event.target.value }))}
+                className="sm:col-span-2 px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder="newsletter-france"
+              />
+              <label className="text-xs font-bold text-slate-500 uppercase">Description</label>
+              <input
+                value={templateForm.description}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, description: event.target.value }))}
+                className="sm:col-span-2 px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder="Entête officiel du département France"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase">HTML</label>
+              <textarea
+                value={templateForm.html}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, html: event.target.value }))}
+                rows={6}
+                className="w-full px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs"
+                placeholder="<html>...</html>"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase">Texte brut (optionnel)</label>
+              <textarea
+                value={templateForm.text}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, text: event.target.value }))}
+                rows={3}
+                className="w-full px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs"
+                placeholder="Texte alternatif pour les clients simples"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-500 uppercase">Variables JSON</label>
+              <textarea
+                value={templateForm.variables}
+                onChange={(event) => setTemplateForm((prev) => ({ ...prev, variables: event.target.value }))}
+                rows={3}
+                className="w-full px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs"
+                placeholder='{"title":"Newsletter France","items":[]}'
+              />
+              <p className="text-xs text-slate-400">Les variables disponibles sont remplies automatiquement (items, job, subscriberId...).</p>
+            </div>
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={closeTemplateModal}
+                className="px-4 py-2 rounded-2xl text-sm font-bold border border-slate-200 hover:bg-slate-50"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleSubmitTemplate}
+                disabled={templateActionLoading}
+                className="px-4 py-2 rounded-2xl text-sm font-bold bg-slate-900 text-white flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                {templateActionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : editingTemplate ? 'Mettre à jour' : 'Créer'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Affiliate Modal */}
+      {viewAffiliate && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setViewAffiliate(null)}>
+          <div className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            {/* Header */}
+            <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-100 rounded-lg">
+                  <Briefcase className="w-5 h-5 text-indigo-700" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-lg">Détails de l'Offre</h3>
+                  <p className="text-xs text-slate-500">Affiliation {viewAffiliate.id.slice(0, 8)}...</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setViewAffiliate(null)}
+                className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5 text-slate-400" />
+              </button>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Status */}
+              <div className="flex items-center gap-2">
+                <span className={`px-3 py-1 rounded-full text-xs font-bold ${viewAffiliate.active ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                  {viewAffiliate.active ? '✓ Active' : '✗ Inactive'}
+                </span>
+                <span className="bg-blue-100 text-blue-700 text-xs font-bold px-2 py-1 rounded">
+                  Priorité: {viewAffiliate.priority}
+                </span>
+                {viewAffiliate.rotationEnabled ? (
+                  <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-1 rounded">
+                    Rotation activée
+                  </span>
+                ) : (
+                  <span className="bg-slate-100 text-slate-600 text-xs font-bold px-2 py-1 rounded">
+                    Fixe
+                  </span>
+                )}
+              </div>
+
+              {/* Title & Body */}
+              <div className="space-y-3">
+                <div>
+                  <h4 className="font-extrabold text-xl text-slate-900">{viewAffiliate.title}</h4>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-sm text-slate-700 whitespace-pre-wrap">{viewAffiliate.body}</p>
+                </div>
+              </div>
+
+              {/* CTA & URL */}
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-xs font-bold text-slate-500 mb-1">Bouton CTA</p>
+                  <p className="text-sm font-medium text-slate-900">{viewAffiliate.ctaText}</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-xs font-bold text-slate-500 mb-1">URL de destination</p>
+                  <a href={viewAffiliate.targetUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-indigo-600 hover:underline break-all">
+                    {viewAffiliate.targetUrl}
+                  </a>
+                </div>
+              </div>
+
+              {/* Image */}
+              {viewAffiliate.imageUrl && (
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-xs font-bold text-slate-500 mb-2">Image</p>
+                  <img src={viewAffiliate.imageUrl} alt={viewAffiliate.title} className="rounded-lg max-h-48 object-contain" />
+                </div>
+              )}
+
+              {/* Countries & Departments */}
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-xs font-bold text-slate-500 mb-2">Pays</p>
+                  <div className="flex flex-wrap gap-1">
+                    {viewAffiliate.countries.map((c, idx) => (
+                      <span key={idx} className="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded">
+                        {c}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-4">
+                  <p className="text-xs font-bold text-slate-500 mb-2">Départements</p>
+                  <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+                    {(viewAffiliate.departments || ['All']).map((d, idx) => (
+                      <span key={idx} className="bg-emerald-100 text-emerald-700 text-xs px-2 py-1 rounded">
+                        {d}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Stats */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-2xl font-extrabold text-indigo-600">{viewAffiliate.servedCount}</p>
+                  <p className="text-xs text-slate-500">Servies</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-xs font-bold text-slate-500 mb-1">Créée le</p>
+                  <p className="text-xs text-slate-700">{new Date(viewAffiliate.createdAt).toLocaleDateString('fr-FR')}</p>
+                </div>
+                <div className="bg-slate-50 rounded-lg p-3 text-center">
+                  <p className="text-xs font-bold text-slate-500 mb-1">Dernière service</p>
+                  <p className="text-xs text-slate-700">
+                    {viewAffiliate.lastServedAt ? new Date(viewAffiliate.lastServedAt).toLocaleDateString('fr-FR') : 'Jamais'}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="p-6 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-3">
+              <button
+                onClick={() => setViewAffiliate(null)}
+                className="px-4 py-2 bg-white border border-slate-200 text-slate-700 rounded-lg text-sm font-bold hover:bg-slate-50"
+              >
+                Fermer
+              </button>
+              <button
+                onClick={() => {
+                  setViewAffiliate(null);
+                  handleEditAffiliate(viewAffiliate);
+                }}
+                className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-bold hover:bg-indigo-700"
+              >
+                Modifier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

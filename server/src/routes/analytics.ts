@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db/prisma.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireAdmin } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errors.js";
 
 const formatDailyClicks = (value: unknown): number[] => {
@@ -80,3 +80,128 @@ analyticsRouter.get("/ads/:id", requireAuth, async (req, res, next) => {
     return next(error);
   }
 });
+
+analyticsRouter.get("/open/:subscriberId/:jobId", async (req, res, next) => {
+  try {
+    const { subscriberId, jobId } = req.params;
+    await prisma.subscriber
+      .update({
+        where: { id: subscriberId },
+        data: {
+          emailsOpened: { increment: 1 },
+          lastOpenedAt: new Date(),
+        },
+      })
+      .catch(() => null);
+    await prisma.newsletterOpen
+      .create({
+        data: {
+          subscriberId,
+          jobId,
+        },
+      })
+      .catch(() => null);
+
+    res.setHeader("Content-Type", "image/gif");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    return res.send(
+      Buffer.from(
+        "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+        "base64",
+      ),
+    );
+  } catch (error) {
+    return next(error);
+  }
+});
+
+analyticsRouter.get("/l/:trackId", async (req, res, next) => {
+  try {
+    const { trackId } = req.params;
+    const link = await prisma.trackedLink.findUnique({
+      where: { id: trackId },
+    });
+    if (!link) {
+      return res.status(404).send("Lien expiré ou invalide");
+    }
+
+    await prisma.trackedLink.update({
+      where: { id: trackId },
+      data: { clickedAt: new Date() },
+    });
+
+    await prisma.subscriber
+      .update({
+        where: { id: link.subscriberId },
+        data: {
+          emailsClicked: { increment: 1 },
+          lastClickedAt: new Date(),
+        },
+      })
+      .catch(() => null);
+
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+    res.setHeader("Pragma", "no-cache");
+    return res.redirect(link.originalUrl);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+analyticsRouter.get(
+  "/newsletter/:jobId",
+  requireAuth,
+  requireAdmin,
+  async (req, res, next) => {
+    try {
+      const { jobId } = req.params;
+      const newsletterJob = await prisma.newsletterJob.findUnique({
+        where: { id: jobId },
+        include: {
+          config: true,
+          _count: { select: { items: true } },
+        },
+      });
+      if (!newsletterJob) {
+        throw new ApiError(404, "Newsletter job not found");
+      }
+
+      const whereClause = newsletterJob.config
+        ? { status: "ACTIVE", country: newsletterJob.config.country }
+        : { status: "ACTIVE" };
+
+      const totalSent = await prisma.subscriber.count({
+        where: whereClause,
+      });
+
+      const uniqueOpens = await prisma.newsletterOpen.count({
+        where: { jobId },
+        distinct: ["subscriberId"],
+      });
+
+      const uniqueClicks = await prisma.trackedLink.count({
+        where: {
+          jobId,
+          clickedAt: { not: null },
+        },
+        distinct: ["subscriberId"],
+      });
+
+      return res.json({
+        jobId,
+        totalSent,
+        uniqueOpens,
+        uniqueClicks,
+        openRate: totalSent > 0 ? (uniqueOpens / totalSent) * 100 : 0,
+        clickRate: totalSent > 0 ? (uniqueClicks / totalSent) * 100 : 0,
+        itemsCount: newsletterJob._count.items,
+        status: newsletterJob.status,
+        scheduledAt: newsletterJob.scheduledAt,
+        sentAt: newsletterJob.sentAt,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  },
+);

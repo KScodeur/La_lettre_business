@@ -153,7 +153,45 @@ export interface NewsletterConfig {
   active: boolean;
 }
 
+export interface NewsletterTemplate {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string | null;
+  html: string;
+  text?: string | null;
+  variables?: Record<string, unknown> | null;
+  isActive: boolean;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface NewsletterPreviewItem {
   type: 'CLIENT' | 'AFFILIATE';
   data: Ad | AffiliateOffer;
+}
+
+export interface NewsletterJobInfo {
+  id: string;
+  status: string;
+  scheduledAt: string;
+  sentAt?: string | null;
+  config: {
+    country: string;
+  };
+  items: Array<{ id: string }>;
+}
+
+export interface NewsletterAnalyticsStats {
+  jobId: string;
+  totalSent: number;
+  uniqueOpens: number;
+  uniqueClicks: number;
+  openRate: number;
+  clickRate: number;
+  itemsCount: number;
+  status: string;
+  scheduledAt: string;
+  sentAt?: string | null;
 }

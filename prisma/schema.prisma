@@ -139,14 +139,41 @@ model NewsletterConfig {
 }
 
 model NewsletterJob {
-  id          String           @id @default(uuid())
-  configId    String
-  scheduledAt DateTime
-  sentAt      DateTime?
-  status      String
-  createdAt   DateTime         @default(now())
-  items       NewsletterItem[]
-  config      NewsletterConfig @relation(fields: [configId], references: [id])
+  id               String           @id @default(uuid())
+  configId         String
+  country          String?          @default("FR")
+  departmentCode   String?
+  scheduledAt      DateTime
+  sentAt           DateTime?
+  status           String
+  generatedHtml    String?          @db.Text
+  htmlGeneratedAt  DateTime?
+  createdAt        DateTime         @default(now())
+  items            NewsletterItem[]
+  config           NewsletterConfig @relation(fields: [configId], references: [id])
+  newsletterOpens  NewsletterOpen[]
+  trackedLinks     TrackedLink[]
+
+  @@index([country, departmentCode, scheduledAt])
+  @@index([status])
+  @@index([configId])
+}
+
+model NewsletterTemplate {
+  id          String   @id @default(uuid())
+  name        String
+  slug        String   @unique
+  description String?
+  html        String
+  text        String?
+  variables   Json?
+  isActive    Boolean  @default(false)
+  version     Int      @default(1)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([isActive])
+  @@index([slug])
 }
 
 model NewsletterItem {
@@ -179,6 +206,77 @@ model AffiliateOffer {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   newsletterItems NewsletterItem[]
+}
+
+model Subscriber {
+  id               String           @id @default(uuid())
+  email            String           @unique
+  status           SubscriberStatus @default(ACTIVE)
+  unsubscribeToken String           @unique
+  country          String?
+  department       String?
+  preferences      Json?
+  subscribedAt     DateTime         @default(now())
+  unsubscribedAt   DateTime?
+  emailsSent       Int              @default(0)
+  emailsOpened     Int              @default(0)
+  emailsClicked    Int              @default(0)
+  lastOpenedAt     DateTime?
+  lastClickedAt    DateTime?
+  consentIP        String?
+  consentAt        DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  newsletterOpens NewsletterOpen[]
+  trackedLinks    TrackedLink[]
+
+  @@index([status])
+  @@index([email])
+  @@index([country, department])
+}
+
+model NewsletterOpen {
+  id           String   @id @default(uuid())
+  subscriberId String
+  jobId        String
+  createdAt    DateTime @default(now())
+
+  subscriber Subscriber    @relation(fields: [subscriberId], references: [id])
+  job        NewsletterJob @relation(fields: [jobId], references: [id])
+
+  @@index([jobId])
+  @@index([subscriberId])
+}
+
+model TrackedLink {
+  id           String    @id
+  originalUrl  String
+  subscriberId String
+  jobId        String
+  createdAt    DateTime  @default(now())
+  clickedAt    DateTime?
+  expiresAt    DateTime?
+
+  subscriber Subscriber    @relation(fields: [subscriberId], references: [id])
+  job        NewsletterJob @relation(fields: [jobId], references: [id])
+
+  @@index([jobId])
+  @@index([subscriberId])
+}
+
+model PendingSubscription {
+  id           String   @id @default(uuid())
+  email        String
+  confirmToken String   @unique
+  country      String?
+  department   String?
+  preferences  Json?
+  ip           String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([email])
 }
 
 enum UserRole {
@@ -215,4 +313,19 @@ enum TransactionStatus {
 enum NewsletterItemType {
   CLIENT
   AFFILIATE
+}
+
+enum SubscriberStatus {
+  ACTIVE
+  UNSUBSCRIBED
+  BOUNCED
+  COMPLAINED
+}
+
+enum ProviderType {
+  SENDGRID
+  SMTP
+  SMTP_RELAY
+  EXPORT_ONLY
+  WEBHOOK
 }

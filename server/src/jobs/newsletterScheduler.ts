@@ -1,7 +1,9 @@
-import { prisma } from "../db/prisma.js";
-import { createNewsletterQueue } from "../queues/newsletterQueue.js";
-import { config } from "../config.js";
-import { logger } from "../logger.js";
+import { prisma } from '../db/prisma.js';
+import type { NewsletterConfig } from '@prisma/client';
+import { createNewsletterQueue, NEWSLETTER_JOB_NAME } from '../queues/newsletterQueue.js';
+import { config } from '../config.js';
+import { logger } from '../logger.js';
+import { selectAffiliateOffers } from '../services/newsletterSelection.js';
 
 /**
  * Cron Job pour générer automatiquement les newsletters
@@ -9,7 +11,7 @@ import { logger } from "../logger.js";
  */
 export const generatePendingNewsletters = async () => {
   try {
-    logger.info("Checking for pending newsletter generation...");
+    logger.info('Checking for pending newsletter generation...');
 
     // Récupérer toutes les configurations actives
     const activeConfigs = await prisma.newsletterConfig.findMany({
@@ -17,7 +19,7 @@ export const generatePendingNewsletters = async () => {
     });
 
     if (activeConfigs.length === 0) {
-      logger.info("No active newsletter configurations found");
+      logger.info('No active newsletter configurations found');
       return;
     }
 
@@ -25,40 +27,50 @@ export const generatePendingNewsletters = async () => {
 
     for (const configItem of activeConfigs) {
       try {
-        // Vérifier si un job existe déjà pour cette période
-        const existingJob = await findExistingJob(configItem, now);
+        const departments = getDepartmentsForCountry(configItem.country);
 
-        if (existingJob) {
-          logger.info(
-            `Newsletter job already exists for ${configItem.country} - skipping`
-          );
+        if (departments.length === 0) {
+          logger.warn(`No departments found for country ${configItem.country}`);
           continue;
         }
 
-        // Créer le job et le remplir avec les items
-        const job = await createNewsletterJob(configItem);
+        // Pour chaque département, créer un job séparé
+        for (const department of departments) {
+          // Vérifier si un job existe déjà pour ce département et cette période
+          const { exists, scheduledAt } = await findExistingJob(configItem, department.code, now);
 
-        if (job) {
-          logger.info(
-            `Created newsletter job ${job.id} for ${configItem.country}`
-          );
+          if (exists) {
+            continue;
+          }
 
-          // Ajouter à la queue BullMQ pour envoi
-          if (config.REDIS_URL) {
-            const { queue } = createNewsletterQueue();
-            await queue.add("send-newsletter", { jobId: job.id });
-            await queue.close();
-            logger.info(`Added job ${job.id} to queue`);
-          } else {
-            logger.warn(
-              `REDIS_URL not configured - job created but not queued`
-            );
+          // Vérifier les abonnés actifs pour ce département
+          const activeSubscribers = await prisma.subscriber.count({
+            where: { status: 'ACTIVE', country: configItem.country, department: department.code },
+          });
+
+          if (activeSubscribers === 0) {
+            logger.debug(`No active subscribers for ${configItem.country}/${department.code} - skipping`);
+            continue;
+          }
+
+          // Créer le job pour ce département
+          const job = await createNewsletterJob(configItem, department.code, scheduledAt);
+
+          if (job) {
+            logger.info(`Created newsletter job ${job.id} for ${configItem.country}/${department.code}`);
+
+            // Ajouter à la queue BullMQ pour envoi
+            if (config.REDIS_URL) {
+              const { queue } = createNewsletterQueue();
+              await queue.add(NEWSLETTER_JOB_NAME, { jobId: job.id });
+              await queue.close();
+            } else {
+              logger.warn(`REDIS_URL not configured - job created but not queued`);
+            }
           }
         }
       } catch (error) {
-        logger.error(
-          `Error processing newsletter config for ${configItem.country}: ${error}`
-        );
+        logger.error(`Error processing newsletter config for ${configItem.country}: ${error}`);
       }
     }
   } catch (error) {
@@ -67,26 +79,23 @@ export const generatePendingNewsletters = async () => {
 };
 
 /**
- * Vérifie si un job existe déjà pour cette période
+ * Vérifie si un job existe déjà pour cette période et ce département
  */
 const findExistingJob = async (
-  configItem: any,
-  now: Date
-): Promise<boolean> => {
-  const { country, frequency, day, time } = configItem;
+  configItem: NewsletterConfig,
+  departmentCode: string,
+  now: Date,
+): Promise<{ exists: boolean; scheduledAt: Date }> => {
+  const { frequency, day, time } = configItem;
 
   // Calculer la date du dernier envoi prévu
-  const lastScheduledDate = calculateLastScheduledDate(
-    frequency,
-    day,
-    time,
-    now
-  );
+  const lastScheduledDate = calculateLastScheduledDate(frequency, day, time, now);
 
-  // Chercher un job déjà créé pour cette date
+  // Chercher un job déjà créé pour cette date et ce département
   const existingJob = await prisma.newsletterJob.findFirst({
     where: {
       configId: configItem.id,
+      departmentCode,
       scheduledAt: {
         gte: lastScheduledDate.start,
         lte: lastScheduledDate.end,
@@ -94,7 +103,7 @@ const findExistingJob = async (
     },
   });
 
-  return !!existingJob;
+  return { exists: !!existingJob, scheduledAt: lastScheduledDate.scheduledAt };
 };
 
 /**
@@ -104,34 +113,24 @@ const calculateLastScheduledDate = (
   frequency: string,
   day: string,
   time: string,
-  now: Date
-): { start: Date; end: Date } => {
-  const [hour, minute] = time.split(":").map(Number);
+  now: Date,
+): { start: Date; end: Date; scheduledAt: Date } => {
+  const [hour, minute] = time.split(':').map(Number);
   const scheduledDate = new Date(now);
 
   // Ajuster l'heure
   scheduledDate.setHours(hour, minute, 0, 0);
 
   // Calculer la date selon la fréquence
-  if (frequency === "weekly") {
+  if (frequency === 'weekly') {
     // Trouver le dernier jour spécifié
-    const days = [
-      "Sunday",
-      "Monday",
-      "Tuesday",
-      "Wednesday",
-      "Thursday",
-      "Friday",
-      "Saturday",
-    ];
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const targetDay = days.indexOf(day);
 
     // Reculer jusqu'au jour cible
     const currentDay = scheduledDate.getDay();
     const daysToSubtract =
-      currentDay >= targetDay
-        ? currentDay - targetDay
-        : 7 - (targetDay - currentDay);
+      currentDay >= targetDay ? currentDay - targetDay : 7 - (targetDay - currentDay);
 
     scheduledDate.setDate(scheduledDate.getDate() - daysToSubtract);
 
@@ -139,7 +138,7 @@ const calculateLastScheduledDate = (
     if (scheduledDate > now) {
       scheduledDate.setDate(scheduledDate.getDate() - 7);
     }
-  } else if (frequency === "monthly") {
+  } else if (frequency === 'monthly') {
     // Le jour du mois (1-31)
     const targetDayOfMonth = parseInt(day);
 
@@ -163,123 +162,108 @@ const calculateLastScheduledDate = (
   const end = new Date(scheduledDate);
   end.setHours(end.getHours() + 1);
 
-  return { start, end };
+  return { start, end, scheduledAt: scheduledDate };
 };
 
 /**
- * Crée un nouveau NewsletterJob et le remplit avec les items
+ * Crée un nouveau NewsletterJob pour un département spécifique et le remplit avec les items
  */
-const createNewsletterJob = async (configItem: any) => {
+const createNewsletterJob = async (
+  configItem: NewsletterConfig,
+  departmentCode: string,
+  scheduledAt: Date,
+) => {
   const { country, id: configId } = configItem;
 
-  // Créer le job
+  // Créer le job pour ce département
   const job = await prisma.newsletterJob.create({
     data: {
       configId,
-      scheduledAt: new Date(),
-      status: "PENDING",
+      country,
+      departmentCode,
+      scheduledAt,
+      status: 'PENDING',
     },
   });
 
-  // Récupérer tous les départements français
-  const departments = Object.entries(FRENCH_DEPARTMENTS).map(
-    ([code, name]) => ({ code, name })
-  );
-
-  // Pour chaque département, créer les items de newsletter
-  for (const department of departments) {
-    await fillNewsletterJob(job.id, country, department.code);
-  }
+  // Remplir le job avec les items (annonces "ALL" + annonces du département)
+  await fillNewsletterJob(job.id, country, departmentCode);
 
   return job;
 };
 
 /**
- * Remplit un job avec les items (ads clients + affiliations)
+ * Vérifie si une annonce correspond au département
+ * Gère les cas : "All", département unique, ou liste de départements
  */
-const fillNewsletterJob = async (
-  jobId: string,
-  country: string,
-  departmentCode: string
-) => {
+const matchesDepartment = (adDepartment: string, targetDepartment: string): boolean => {
+  // Annonce nationale
+  if (adDepartment === 'All') return true;
+
+  // Annonce départementale exacte
+  if (adDepartment === targetDepartment) return true;
+
+  // Liste de départements (ex: "75,13,69")
+  if (adDepartment.includes(',')) {
+    const departments = adDepartment.split(',').map((d) => d.trim());
+    return departments.includes(targetDepartment);
+  }
+
+  return false;
+};
+
+/**
+ * Remplit un job avec les items (ads clients "ALL" + départementales + affiliations)
+ */
+const fillNewsletterJob = async (jobId: string, country: string, departmentCode: string) => {
   const maxSlots = 10;
   let position = 0;
 
-  // 1. Récupérer les annonces clients premium en premier
-  const premiumAds = await prisma.ad.findMany({
+  // Récupérer toutes les annonces candidates (premium + standard)
+  const allAds = await prisma.ad.findMany({
     where: {
-      status: { in: ["PUBLISHED", "SCHEDULED"] },
+      status: { in: ['PUBLISHED', 'SCHEDULED'] },
       country,
-      department: { contains: departmentCode },
-      isPremium: true,
     },
-    take: maxSlots,
-    orderBy: { createdAt: "desc" },
+    orderBy: [
+      { isPremium: 'desc' },
+      { createdAt: 'desc' },
+    ],
   });
 
-  for (const ad of premiumAds) {
+  // Filtrer et trier : Premium "All" → Premium département → Standard "All" → Standard département
+  const filteredAds = allAds.filter((ad) => matchesDepartment(ad.department, departmentCode));
+
+  // Créer les items (max 10)
+  for (const ad of filteredAds) {
     if (position >= maxSlots) break;
+
     await prisma.newsletterItem.create({
       data: {
         jobId,
-        type: "CLIENT",
+        type: 'CLIENT',
         adId: ad.id,
         position: position++,
       },
     });
   }
 
-  // 2. Récupérer les annonces clients standards
-  if (position < maxSlots) {
-    const standardAds = await prisma.ad.findMany({
-      where: {
-        status: { in: ["PUBLISHED", "SCHEDULED"] },
-        country,
-        department: { contains: departmentCode },
-        isPremium: false,
-      },
-      take: maxSlots - position,
-      orderBy: { createdAt: "desc" },
-    });
-
-    for (const ad of standardAds) {
-      if (position >= maxSlots) break;
-      await prisma.newsletterItem.create({
-        data: {
-          jobId,
-          type: "CLIENT",
-          adId: ad.id,
-          position: position++,
-        },
-      });
-    }
-  }
-
-  // 3. Compléter avec les affiliations
+  // Compléter avec les affiliations
   if (position < maxSlots) {
     const affiliates = await selectAffiliateOffers(
       country,
       departmentCode,
       maxSlots - position,
-      false
+      true, // updateUsage = true
     );
 
     for (const affiliate of affiliates) {
       if (position >= maxSlots) break;
 
-      // Marquer l'affiliation comme servie
-      await prisma.affiliateOffer.update({
-        where: { id: affiliate.id },
-        data: {
-          servedCount: { increment: 1 },
-          lastServedAt: new Date(),
-        },
-      });
-
       await prisma.newsletterItem.create({
         data: {
           jobId,
-          type: "AFFILIATE",
+          type: 'AFFILIATE',
           affiliateId: affiliate.id,
           position: position++,
         },
@@ -287,169 +271,5 @@ const fillNewsletterJob = async (
     }
   }
 
-  logger.info(
-    `Filled newsletter job ${jobId} for ${departmentCode} with ${position} items`
-  );
-};
-
-/**
- * Liste des départements français
- */
-const FRENCH_DEPARTMENTS: Record<string, string> = {
-  "01": "Ain",
-  "02": "Aisne",
-  "03": "Allier",
-  "04": "Alpes-de-Haute-Provence",
-  "05": "Hautes-Alpes",
-  "06": "Alpes-Maritimes",
-  "07": "Ardèche",
-  "08": "Ardennes",
-  "09": "Ariège",
-  "10": "Aube",
-  "11": "Aude",
-  "12": "Aveyron",
-  "13": "Bouches-du-Rhône",
-  "14": "Calvados",
-  "15": "Cantal",
-  "16": "Charente",
-  "17": "Charente-Maritime",
-  "18": "Cher",
-  "19": "Corrèze",
-  "2A": "Corse-du-Sud",
-  "2B": "Haute-Corse",
-  "21": "Côte-d'Or",
-  "22": "Côtes-d'Armor",
-  "23": "Creuse",
-  "24": "Dordogne",
-  "25": "Doubs",
-  "26": "Drôme",
-  "27": "Eure",
-  "28": "Eure-et-Loir",
-  "29": "Finistère",
-  "30": "Gard",
-  "31": "Haute-Garonne",
-  "32": "Gers",
-  "33": "Gironde",
-  "34": "Hérault",
-  "35": "Ille-et-Vilaine",
-  "36": "Indre",
-  "37": "Indre-et-Loire",
-  "38": "Isère",
-  "39": "Jura",
-  "40": "Landes",
-  "41": "Loir-et-Cher",
-  "42": "Loire",
-  "43": "Haute-Loire",
-  "44": "Loire-Atlantique",
-  "45": "Loiret",
-  "46": "Lot",
-  "47": "Lot-et-Garonne",
-  "48": "Lozère",
-  "49": "Maine-et-Loire",
-  "50": "Manche",
-  "51": "Marne",
-  "52": "Haute-Marne",
-  "53": "Mayenne",
-  "54": "Meurthe-et-Moselle",
-  "55": "Meuse",
-  "56": "Morbihan",
-  "57": "Moselle",
-  "58": "Nièvre",
-  "59": "Nord",
-  "60": "Oise",
-  "61": "Orne",
-  "62": "Pas-de-Calais",
-  "63": "Puy-de-Dôme",
-  "64": "Pyrénées-Atlantiques",
-  "65": "Hautes-Pyrénées",
-  "66": "Pyrénées-Orientales",
-  "67": "Bas-Rhin",
-  "68": "Haut-Rhin",
-  "69": "Rhône",
-  "70": "Haute-Saône",
-  "71": "Saône-et-Loire",
-  "72": "Sarthe",
-  "73": "Savoie",
-  "74": "Haute-Savoie",
-  "75": "Paris",
-  "76": "Seine-Maritime",
-  "77": "Seine-et-Marne",
-  "78": "Yvelines",
-  "79": "Deux-Sèvres",
-  "80": "Somme",
-  "81": "Tarn",
-  "82": "Tarn-et-Garonne",
-  "83": "Var",
-  "84": "Vaucluse",
-  "85": "Vendée",
-  "86": "Vienne",
-  "87": "Haute-Vienne",
-  "88": "Vosges",
-  "89": "Yonne",
-  "90": "Territoire de Belfort",
-  "91": "Essonne",
-  "92": "Hauts-de-Seine",
-  "93": "Seine-Saint-Denis",
-  "94": "Val-de-Marne",
-  "95": "Val-d'Oise",
-  "971": "Guadeloupe",
-  "972": "Martinique",
-  "973": "Guyane",
-  "974": "La Réunion",
-  "976": "Mayotte",
-};
-
-/**
- * Sélectionne les offres d'affiliation selon la logique de priorité
- * (Copiée depuis newsletters.ts pour réutilisation)
- */
-const selectAffiliateOffers = async (
-  country: string,
-  departmentCode: string,
-  limit: number,
-  updateStats: boolean
-): Promise<Array<{ id: string }>> => {
-  const offers = await prisma.affiliateOffer.findMany({
-    where: { active: true },
-  });
-
-  // Filtrer par pays et département
-  const matchesDepartment = (offer: any, dept: string) => {
-    if (!offer.departments || offer.departments.length === 0) return true;
-    if (offer.departments.includes("All")) return true;
-    return offer.departments.includes(dept);
-  };
-
-  const matchesCountry = (offer: any) => {
-    if (!offer.countries || offer.countries.length === 0) return true;
-    if (offer.countries.includes("All")) return true;
-    return offer.countries.includes(country);
-  };
-
-  const filtered = offers
-    .filter((o) => matchesCountry(o))
-    .filter((o) => matchesDepartment(o, departmentCode));
-
-  // Trier par priorité
-  const sorted = filtered.sort((a, b) => {
-    if (a.priority !== b.priority) return a.priority - b.priority;
-
-    if (a.rotationEnabled !== b.rotationEnabled) {
-      return a.rotationEnabled ? 1 : -1;
-    }
-
-    if (!a.rotationEnabled && !b.rotationEnabled) {
-      return a.createdAt.getTime() - b.createdAt.getTime();
-    }
-
-    const aLast = a.lastServedAt ? a.lastServedAt.getTime() : 0;
-    const bLast = b.lastServedAt ? b.lastServedAt.getTime() : 0;
-    if (aLast !== bLast) return aLast - bLast;
-
-    if (a.servedCount !== b.servedCount) return a.servedCount - b.servedCount;
-
-    return a.createdAt.getTime() - b.createdAt.getTime();
-  });
-
-  return sorted.slice(0, limit);
+  logger.info(`Filled newsletter job ${jobId} for ${departmentCode} with ${position} items`);
 };

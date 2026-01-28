@@ -20,14 +20,16 @@ import { adminRouter } from "./routes/admin.js";
 import { adsRouter } from "./routes/ads.js";
 import { analyticsRouter } from "./routes/analytics.js";
 import { affiliatesRouter } from "./routes/affiliates.js";
+import { aiRouter } from "./routes/ai.js";
 import { checkoutRouter } from "./routes/checkout.js";
 import { newslettersRouter } from "./routes/newsletters.js";
 import { packsRouter } from "./routes/packs.js";
 import { promosRouter } from "./routes/promos.js";
+import { subscribersRouter } from "./routes/subscribers.js";
+import { templatesRouter } from "./routes/templates.js";
 import { uploadsRouter } from "./routes/uploads.js";
 import { usersRouter } from "./routes/users.js";
 import { webhooksRouter } from "./routes/webhooks.js";
-import { aiRouter } from "./routes/ai.js";
 
 export const createApp = () => {
   const app = express();
@@ -92,6 +94,10 @@ export const createApp = () => {
       standardHeaders: "draft-7",
       legacyHeaders: false,
       keyGenerator: resolveRateLimitKey,
+      skip: (req) => {
+        // Skip rate limiting for auth and admin routes (authenticated users)
+        return req.path.startsWith("/auth/") || req.path.startsWith("/admin/");
+      },
     }),
   );
   app.use("/webhooks", express.raw({ type: "application/json" }));
@@ -140,8 +146,11 @@ export const createApp = () => {
   app.use("/checkout", checkoutRouter);
   app.use("/promos", promosRouter);
   app.use("/newsletters", newslettersRouter);
+  app.use("/subscribers", subscribersRouter);
   app.use("/affiliates", affiliatesRouter);
+  app.use("/templates", templatesRouter);
   app.use("/analytics", analyticsRouter);
+  app.use("/api/analytics", analyticsRouter);
   app.use("/ai", aiRouter);
   app.use("/uploads", uploadsRouter);
   app.use("/webhooks", webhooksRouter);

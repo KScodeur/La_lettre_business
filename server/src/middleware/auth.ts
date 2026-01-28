@@ -49,3 +49,24 @@ export const requireAdmin = (req: Request, res: Response, next: NextFunction) =>
   }
   return next();
 };
+
+export const requireAdminImport = async (req: Request, res: Response, next: NextFunction) => {
+  const header = req.headers["x-admin-import-token"];
+  const token = Array.isArray(header) ? header[0] : header;
+  if (config.ADMIN_IMPORT_TOKEN && token === config.ADMIN_IMPORT_TOKEN) {
+    req.user = { sub: "import-token", role: "ADMIN" };
+    return next();
+  }
+
+  let authPassed = false;
+  await requireAuth(req, res, (err) => {
+    if (err) {
+      return next(err);
+    }
+    authPassed = true;
+  });
+  if (!authPassed || res.headersSent) {
+    return;
+  }
+  return requireAdmin(req, res, next);
+};

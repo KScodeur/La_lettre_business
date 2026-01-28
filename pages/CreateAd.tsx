@@ -23,6 +23,7 @@ import { aiService } from '../services/aiService';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Ad, User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
+import { toastWarning, toastSuccess, toastError } from '../utils/toast';
 import AdPreview from '../components/AdPreview';
 
 const cn = (...classes: string[]) => classes.filter(Boolean).join(' ');
@@ -205,12 +206,12 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
   const handleSubmit = async () => {
      setSubmitError('');
      if (!formData.title || !formData.body || !formData.sector) {
-        alert("Veuillez remplir le titre, le texte et le secteur.");
+        toastWarning("Veuillez remplir le titre, le texte et le secteur.");
         return;
      }
 
      if (formData.selectedDepartments.length === 0) {
-        alert("Veuillez sélectionner au moins un département.");
+        toastWarning("Veuillez sélectionner au moins un département.");
         return;
      }
 
@@ -252,7 +253,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
           return;
         }
         if (!formData.price) {
-          alert("Veuillez remplir le prix.");
+          toastWarning("Veuillez remplir le prix.");
           setIsPublishing(false);
           return;
         }

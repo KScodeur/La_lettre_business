@@ -32,6 +32,7 @@ const configSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   SMTP_FROM: z.string().optional(),
+  SENDGRID_API_KEY: z.string().optional(),
   NEWSLETTER_TEST_RECIPIENTS: z.string().optional(),
   PUBLIC_ASSET_BASE_URL: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
@@ -45,6 +46,7 @@ const configSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_SUCCESS_URL: z.string().optional(),
   STRIPE_CANCEL_URL: z.string().optional(),
+  ADMIN_IMPORT_TOKEN: z.string().optional(),
 });
 
 export const config = configSchema.parse({
@@ -62,6 +64,7 @@ export const config = configSchema.parse({
   SMTP_USER: process.env.SMTP_USER,
   SMTP_PASS: process.env.SMTP_PASS,
   SMTP_FROM: process.env.SMTP_FROM,
+  SENDGRID_API_KEY: process.env.SENDGRID_API_KEY,
   NEWSLETTER_TEST_RECIPIENTS: process.env.NEWSLETTER_TEST_RECIPIENTS,
   PUBLIC_ASSET_BASE_URL: process.env.PUBLIC_ASSET_BASE_URL,
   GEMINI_API_KEY: process.env.GEMINI_API_KEY,
@@ -75,4 +78,5 @@ export const config = configSchema.parse({
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
   STRIPE_SUCCESS_URL: process.env.STRIPE_SUCCESS_URL,
   STRIPE_CANCEL_URL: process.env.STRIPE_CANCEL_URL,
+  ADMIN_IMPORT_TOKEN: process.env.ADMIN_IMPORT_TOKEN,
 });

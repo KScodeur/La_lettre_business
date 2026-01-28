@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Transaction } from '../types';
 import { apiService } from '../services/apiService';
+import { toastError } from '../utils/toast';
 import { Save, User as UserIcon, Building, CreditCard, Loader2, Lock, Bell, Camera, Mail, AlertCircle, CheckCircle, Download, FileText } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -103,7 +104,7 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
         link.remove();
         window.URL.revokeObjectURL(url);
       } catch {
-        alert(t('settings.billing.download_error'));
+        toastError(t('settings.billing.download_error'));
       }
   };
 

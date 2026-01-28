@@ -58,6 +58,21 @@ curl -X POST http://localhost:4000/auth/login \
 node server/test_csv_upload.js
 ```
 
+### Option 3 : Via ligne de commande (token d'import dédié)
+
+Si vous ne pouvez pas utiliser un JWT admin, vous pouvez définir un token d'import dédié :
+
+```bash
+# .env
+ADMIN_IMPORT_TOKEN=un_token_long_et_secret
+```
+
+Puis envoyer l'entête HTTP suivant :
+
+```
+X-Admin-Import-Token: un_token_long_et_secret
+```
+
 ## 🐛 Dépannage
 
 ### Erreur : "Erreur lors de l'import"

@@ -1,4 +1,4 @@
-import "@testing-library/jest-dom";
+import "@testing-library/jest-dom/vitest";
 
 process.env.DATABASE_URL ??= "postgresql://user:pass@localhost:5432/test";
 process.env.JWT_SECRET ??= "test-secret-1234567890";
