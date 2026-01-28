@@ -129,7 +129,7 @@ model NewsletterConfig {
   id        String          @id @default(uuid())
   country   String          @unique
   frequency String
-  day       String
+  day       String?
   time      String
   timezone  String
   active    Boolean         @default(true)
@@ -279,6 +279,81 @@ model PendingSubscription {
   @@index([email])
 }
 
+model EmailProvider {
+  id              String       @id @default(uuid())
+  name            String
+  type            ProviderType
+  active          Boolean      @default(true)
+  priority        Int          @default(0)
+
+  // SMTP Configuration
+  smtpHost        String?
+  smtpPort        Int?
+  smtpSecure      Boolean      @default(false)
+  smtpUser        String?
+  smtpPassword    String?
+  smtpFrom        String?
+
+  // SendGrid Configuration
+  sendgridApiKey  String?
+
+  // Webhook Configuration
+  webhookUrl      String?
+  webhookHeaders  Json?
+
+  // Rate Limiting
+  dailyLimit      Int?
+  dailySent       Int          @default(0)
+  lastResetAt     DateTime?
+
+  // Metadata
+  metadata        Json?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+  sendLogs        NewsletterSendLog[]
+
+  @@index([type, active])
+  @@index([priority])
+}
+
+model NewsletterSendLog {
+  id              String                @id @default(uuid())
+  jobId           String?
+  subscriberId    String?
+  providerId      String?
+  providerType    ProviderType?
+
+  to              String
+  subject         String
+  status          EmailSendStatus       @default(PENDING)
+
+  // Error tracking
+  errorMessage    String?
+  errorCode       String?
+  errorDetails    Json?
+
+  // Timestamps
+  sentAt          DateTime?
+  deliveredAt     DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  bouncedAt       DateTime?
+
+  // Provider metadata
+  providerMetadata Json?
+  messageId       String?               // Provider message ID for tracking
+
+  createdAt       DateTime              @default(now())
+
+  provider        EmailProvider?        @relation(fields: [providerId], references: [id])
+
+  @@index([jobId])
+  @@index([subscriberId])
+  @@index([providerId])
+  @@index([status])
+  @@index([sentAt])
+}
+
 enum UserRole {
   ADMIN
   ADVERTISER
@@ -328,4 +403,14 @@ enum ProviderType {
   SMTP_RELAY
   EXPORT_ONLY
   WEBHOOK
+}
+
+enum EmailSendStatus {
+  PENDING
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
 }

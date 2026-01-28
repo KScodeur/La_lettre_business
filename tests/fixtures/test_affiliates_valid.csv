@@ -1,0 +1,6 @@
+title,body,cta,url,countries,departments,priority,active,rotation
+"Offre Spéciale -50%","Découvrez notre offre exceptionnelle sur tous nos produits","En savoir plus","https://example.com/offer1","France","All","1","true","true"
+"Vente Privée","Accès exclusif à nos ventes privées jusqu'à dimanche minuit","Voir l'offre","https://example.com/sale","All","33,75,69","3","true","true"
+"Nouveauté Produit","Découvrez notre dernier produit innovant","En savoir plus","https://example.com/new","France","75","2","true","true"
+"Service Pro","Offre exclusive pour les professionnels","Contactez-nous","https://example.com/pro","All","13,69","5","true","false"
+"Dernière Chance","Offre limitée - dernière semaine","Profitez-en","https://example.com/last","All","All","1","true","true"

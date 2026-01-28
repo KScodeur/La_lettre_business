@@ -1,0 +1,4 @@
+title,body,department,sector,country
+"Offre avec virgule, dans le titre","Description qui contient des ""guillemets""","75","Commerce","France"
+"Offre multi-départements","Visible dans 75, 13 et 69","75,13,69","Services","France"
+"Offre pays multiples","Disponible en France et Belgique","All","Commerce","France, Belgium"

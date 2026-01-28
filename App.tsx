@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Layout from './components/Layout';
 import { User, UserRole } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
@@ -9,6 +10,16 @@ import { apiService } from './services/apiService';
 import ErrorBoundary from './components/ErrorBoundary';
 import { useSessionStore } from './store/sessionStore';
 import ProtectedAdminRoute from './components/ProtectedAdminRoute';
+
+// Créer un client React Query
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // 5 minutes
+      retry: 1,
+    },
+  },
+});
 
 const Landing = React.lazy(() => import('./pages/Landing'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
@@ -61,10 +72,11 @@ const App = () => {
   }
 
   return (
-    <LanguageProvider>
-      <ConfirmProvider>
-        <ErrorBoundary>
-          <Router>
+    <QueryClientProvider client={queryClient}>
+      <LanguageProvider>
+        <ConfirmProvider>
+          <ErrorBoundary>
+            <Router>
             <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
               <Routes>
                 <Route path="/" element={<Landing />} />
@@ -176,6 +188,7 @@ const App = () => {
         </ErrorBoundary>
       </ConfirmProvider>
     </LanguageProvider>
+    </QueryClientProvider>
   );
 };
 

@@ -6,7 +6,7 @@ import { config } from '../config.js';
 import { createNewsletterQueue, NEWSLETTER_JOB_NAME } from '../queues/newsletterQueue.js';
 import { buildNewsletterHtml, type NewsletterJobWithItems } from '../services/newsletterService.js';
 import { sendNewsletterToSubscribers } from '../services/emailService.js';
-import { selectAffiliateOffers } from '../services/newsletterSelection.js';
+import { selectAffiliateOffers, isAdActive } from '../services/newsletterSelection.js';
 
 export const newslettersRouter = Router();
 
@@ -24,7 +24,7 @@ newslettersRouter.patch('/configs/:id', requireAuth, requireAdmin, async (req, r
     const payload = z
       .object({
         frequency: z.string().optional(),
-        day: z.string().optional(),
+        day: z.string().nullable().optional(),
         time: z.string().optional(),
         timezone: z.string().optional(),
         active: z.boolean().optional(),
@@ -63,7 +63,10 @@ newslettersRouter.post('/preview', requireAuth, requireAdmin, async (req, res, n
       ],
     });
 
-    const items = ads.map((ad) => ({ type: 'CLIENT', data: ad }));
+    // Filtrer les annonces actives (vérifier les dates)
+    const activeAds = ads.filter(isAdActive);
+
+    const items = activeAds.map((ad) => ({ type: 'CLIENT', data: ad }));
     if (items.length < maxSlots) {
       const affiliates = await selectAffiliateOffers(
         payload.country,
@@ -103,7 +106,10 @@ newslettersRouter.post('/preview-html', requireAuth, requireAdmin, async (req, r
       ],
     });
 
-    const items = ads.map((ad) => ({ type: 'CLIENT' as const, ad }));
+    // Filtrer les annonces actives (vérifier les dates)
+    const activeAds = ads.filter(isAdActive);
+
+    const items = activeAds.map((ad) => ({ type: 'CLIENT' as const, ad }));
     if (items.length < maxSlots) {
       const affiliates = await selectAffiliateOffers(
         payload.country,

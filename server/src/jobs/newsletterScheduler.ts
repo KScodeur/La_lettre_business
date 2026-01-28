@@ -3,7 +3,7 @@ import type { NewsletterConfig } from '@prisma/client';
 import { createNewsletterQueue, NEWSLETTER_JOB_NAME } from '../queues/newsletterQueue.js';
 import { config } from '../config.js';
 import { logger } from '../logger.js';
-import { selectAffiliateOffers } from '../services/newsletterSelection.js';
+import { selectAffiliateOffers, isAdActive } from '../services/newsletterSelection.js';
 
 /**
  * Cron Job pour générer automatiquement les newsletters
@@ -111,7 +111,7 @@ const findExistingJob = async (
  */
 const calculateLastScheduledDate = (
   frequency: string,
-  day: string,
+  day: string | null,
   time: string,
   now: Date,
 ): { start: Date; end: Date; scheduledAt: Date } => {
@@ -122,8 +122,17 @@ const calculateLastScheduledDate = (
   scheduledDate.setHours(hour, minute, 0, 0);
 
   // Calculer la date selon la fréquence
-  if (frequency === 'weekly') {
+  if (frequency === 'daily') {
+    // Pour les fréquences quotidiennes, day est null
+    // Si l'heure est passée aujourd'hui, le job a déjà été créé pour aujourd'hui
+    if (scheduledDate > now) {
+      scheduledDate.setDate(scheduledDate.getDate() - 1);
+    }
+  } else if (frequency === 'weekly') {
     // Trouver le dernier jour spécifié
+    if (!day) {
+      throw new Error('Day is required for weekly frequency');
+    }
     const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const targetDay = days.indexOf(day);
 
@@ -140,6 +149,9 @@ const calculateLastScheduledDate = (
     }
   } else if (frequency === 'monthly') {
     // Le jour du mois (1-31)
+    if (!day) {
+      throw new Error('Day is required for monthly frequency');
+    }
     const targetDayOfMonth = parseInt(day);
 
     // Si le jour cible est après le jour actuel, prendre le mois précédent
@@ -231,8 +243,10 @@ const fillNewsletterJob = async (jobId: string, country: string, departmentCode:
     ],
   });
 
-  // Filtrer et trier : Premium "All" → Premium département → Standard "All" → Standard département
-  const filteredAds = allAds.filter((ad) => matchesDepartment(ad.department, departmentCode));
+  // Filtrer : département + dates actives
+  const filteredAds = allAds.filter((ad) =>
+    matchesDepartment(ad.department, departmentCode) && isAdActive(ad)
+  );
 
   // Créer les items (max 10)
   for (const ad of filteredAds) {

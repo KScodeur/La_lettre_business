@@ -185,3 +185,23 @@ export const selectAffiliateOffers = async (
   }
   return selected;
 };
+
+/**
+ * Vérifie si une annonce est active selon ses dates de début et de fin
+ * @param ad - Annonce avec startDate et endDate optionnels
+ * @returns true si l'annonce est active à la date actuelle
+ */
+export const isAdActive = (ad: { startDate?: Date | null; endDate?: Date | null }): boolean => {
+  const now = new Date();
+
+  // Pas de dates = toujours active (annonce permanente)
+  if (!ad.startDate && !ad.endDate) return true;
+
+  // Vérifier startDate: si défini, il doit être dans le passé
+  if (ad.startDate && ad.startDate > now) return false; // Pas encore active
+
+  // Vérifier endDate: si défini, il doit être dans le futur
+  if (ad.endDate && ad.endDate < now) return false; // Expirée
+
+  return true;
+};

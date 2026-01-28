@@ -84,6 +84,8 @@ import {
 } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import CsvImportModal from '../components/CsvImportModal';
+import { EmailProviderList } from '../components/EmailProviderList';
+import { EmailProviderForm } from '../components/EmailProviderForm';
 
 // --- MOCK DATA FOR CHARTS ---
 // Les données sont maintenant chargées dynamiquement depuis l'API
@@ -150,7 +152,7 @@ const templateFormInitialState = {
 
 const Admin = () => {
   const { tab } = useParams<{ tab: string }>();
-  const activeTab = (tab || 'overview') as 'overview' | 'inventory' | 'newsletters' | 'offers' | 'moderation' | 'users' | 'finance';
+  const activeTab = (tab || 'overview') as 'overview' | 'inventory' | 'newsletters' | 'email-providers' | 'offers' | 'moderation' | 'users' | 'finance';
   const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
@@ -180,7 +182,7 @@ const Admin = () => {
   const [generatedPreview, setGeneratedPreview] = useState<NewsletterPreviewItem[]>([]);
   const [previewHtml, setPreviewHtml] = useState('');
   const [previewDepartment, setPreviewDepartment] = useState('33');
-  const [previewCountry, setPreviewCountry] = useState('France');
+  const [previewCountry, setPreviewCountry] = useState('FR');
   const [newsletterJobs, setNewsletterJobs] = useState<NewsletterJobInfo[]>([]);
   const [selectedNewsletterJobId, setSelectedNewsletterJobId] = useState<string | null>(null);
   const [newsletterStats, setNewsletterStats] = useState<NewsletterAnalyticsStats | null>(null);
@@ -551,6 +553,31 @@ const Admin = () => {
   };
 
   const [viewAffiliate, setViewAffiliate] = useState<AffiliateOffer | null>(null);
+
+  // Email Providers states
+  const [showProviderModal, setShowProviderModal] = useState(false);
+  const [editingProvider, setEditingProvider] = useState<any>(null);
+
+  const handleCreateProvider = () => {
+    setEditingProvider(null);
+    setShowProviderModal(true);
+  };
+
+  const handleEditProvider = (provider: any) => {
+    setEditingProvider(provider);
+    setShowProviderModal(true);
+  };
+
+  const handleProviderSuccess = () => {
+    setShowProviderModal(false);
+    setEditingProvider(null);
+    // Rafraîchir les données si nécessaire
+  };
+
+  const handleProviderCancel = () => {
+    setShowProviderModal(false);
+    setEditingProvider(null);
+  };
 
   const handleRefundTransaction = async (id: string) => {
       const confirmed = await confirmDialog({
@@ -1314,15 +1341,16 @@ const Admin = () => {
                       
                       {/* Controls */}
                       <div className="flex gap-4 mb-6">
-                          <select 
+                          <select
                             className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
                             value={previewCountry}
                             onChange={(e) => setPreviewCountry(e.target.value)}
                           >
-                              <option value="France">France</option>
-                              <option value="Belgique">Belgique</option>
+                              <option value="FR">France</option>
+                              <option value="BE">Belgique</option>
+                              <option value="US">Amerique</option>
                           </select>
-                          <select 
+                          <select
                             className="flex-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-sm"
                             value={previewDepartment}
                             onChange={(e) => setPreviewDepartment(e.target.value)}
@@ -2005,6 +2033,56 @@ const Admin = () => {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* --- EMAIL PROVIDERS TAB --- */}
+      {activeTab === 'email-providers' && (
+        <div className="space-y-8 animate-fade-in">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">Providers d'envoi d'emails</h2>
+              <p className="text-slate-500">
+                Gérez vos providers d'envoi (SendGrid, SMTP, Webhook, Export HTML)
+              </p>
+            </div>
+            <button
+              onClick={handleCreateProvider}
+              className="px-4 py-2 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 flex items-center gap-2"
+            >
+              <Plus className="w-5 h-5" />
+              Ajouter un provider
+            </button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-lg shadow-sm overflow-hidden">
+            <div className="p-6">
+              <EmailProviderList onEdit={handleEditProvider} />
+            </div>
+          </div>
+
+          {/* Modal de création/édition */}
+          {showProviderModal && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto">
+                <div className="p-6 border-b border-slate-200">
+                  <h3 className="text-xl font-bold text-slate-900">
+                    {editingProvider ? 'Modifier le provider' : 'Ajouter un provider'}
+                  </h3>
+                  <p className="text-sm text-slate-500 mt-1">
+                    Configurez un nouveau provider d'envoi d'emails
+                  </p>
+                </div>
+                <div className="p-6">
+                  <EmailProviderForm
+                    provider={editingProvider}
+                    onSuccess={handleProviderSuccess}
+                    onCancel={handleProviderCancel}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

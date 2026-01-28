@@ -1,16 +1,16 @@
 
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
+import {
+  LayoutDashboard,
   Megaphone,
   BarChart2,
   Package,
   FileText,
-  Settings, 
-  LogOut, 
-  Menu, 
-  Bell, 
+  Settings,
+  LogOut,
+  Menu,
+  Bell,
   Plus,
   Send,
   ShoppingBag,
@@ -22,7 +22,8 @@ import {
   Tag,
   CheckCircle,
   Users,
-  DollarSign
+  DollarSign,
+  Zap
 } from 'lucide-react';
 import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -145,6 +146,7 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
                     <NavItem path="/admin/overview" icon={TrendingUp} label={t('admin.tab.overview')} />
                     <NavItem path="/admin/inventory" icon={BarChart3} label={t('admin.tab.inventory')} />
                     <NavItem path="/admin/newsletters" icon={Mail} label={t('admin.tab.newsletters')} />
+                    <NavItem path="/admin/email-providers" icon={Zap} label={t('admin.tab.emailProviders')} />
                     <NavItem path="/admin/offers" icon={Tag} label={t('admin.tab.offers')} />
                     <NavItem path="/admin/moderation" icon={CheckCircle} label={t('admin.tab.moderation')} />
                     <NavItem path="/admin/users" icon={Users} label={t('admin.tab.users')} />

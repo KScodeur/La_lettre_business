@@ -136,3 +136,13 @@ export const useToast = () => {
     dismiss: dismissToasts,
   };
 };
+
+export const toast = {
+  success: toastSuccess,
+  error: toastError,
+  warning: toastWarning,
+  info: toastInfo,
+  loading: toastLoading,
+  promise: toastPromise,
+  dismiss: dismissToasts,
+};

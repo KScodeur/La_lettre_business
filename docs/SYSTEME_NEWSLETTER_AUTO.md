@@ -723,3 +723,4 @@ Le système est **production-ready** et fonctionne ainsi :
 ---
 
 **Pour toute question :** Consultez la documentation technique ou contactez l'équipe de développement.
+

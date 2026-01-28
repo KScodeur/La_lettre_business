@@ -19,6 +19,7 @@ import { authRouter } from "./routes/auth.js";
 import { adminRouter } from "./routes/admin.js";
 import { adsRouter } from "./routes/ads.js";
 import { analyticsRouter } from "./routes/analytics.js";
+import { emailProvidersRouter } from "./routes/emailProviders.js";
 import { affiliatesRouter } from "./routes/affiliates.js";
 import { aiRouter } from "./routes/ai.js";
 import { checkoutRouter } from "./routes/checkout.js";
@@ -111,10 +112,14 @@ export const createApp = () => {
     },
   });
   app.use((req, res, next) => {
-    // Skip CSRF for webhooks, auth routes, and CSV import that use JWT
+    // Skip CSRF for webhooks, auth routes, CSV import, and admin import token
+    const adminImportToken = req.headers["x-admin-import-token"] as string | undefined;
+    const isValidAdminToken = config.ADMIN_IMPORT_TOKEN && adminImportToken === config.ADMIN_IMPORT_TOKEN;
+
     if (req.path.startsWith("/webhooks") ||
         req.path.startsWith("/auth/") ||
-        req.path.startsWith("/affiliates/import")) {
+        req.path.startsWith("/affiliates/import") ||
+        isValidAdminToken) {
       return next();
     }
     return csrfProtection(req, res, next);
@@ -151,6 +156,7 @@ export const createApp = () => {
   app.use("/templates", templatesRouter);
   app.use("/analytics", analyticsRouter);
   app.use("/api/analytics", analyticsRouter);
+  app.use("/api/email-providers", emailProvidersRouter);
   app.use("/ai", aiRouter);
   app.use("/uploads", uploadsRouter);
   app.use("/webhooks", webhooksRouter);
