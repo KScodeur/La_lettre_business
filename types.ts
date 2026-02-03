@@ -51,7 +51,6 @@ export interface Ad {
   targetUrl?: string;
   startDate?: string;
   endDate?: string;
-  price?: number;
 }
 
 export interface Transaction {
@@ -194,4 +193,45 @@ export interface NewsletterAnalyticsStats {
   status: string;
   scheduledAt: string;
   sentAt?: string | null;
+}
+
+export interface DailyClickEntry {
+  date: string;
+  clicks: number;
+}
+
+export interface NewsletterHistoryRecord {
+  jobId: string;
+  scheduledAt: string;
+  sentAt?: string | null;
+  status: string;
+  departmentCode?: string | null;
+  country?: string | null;
+  totalOpens: number;
+  totalClicks: number;
+  itemsCount: number;
+}
+
+export interface AdPerformanceStats {
+  id: string;
+  title: string;
+  body?: string;
+  department: string;
+  sector: string;
+  status: AdStatus;
+  clicks: number;
+  ctr: number;
+  imageUrl?: string;
+  isPremium?: boolean;
+  country?: string;
+  targetUrl?: string;
+  createdAt: string;
+  updatedAt: string;
+  dailyClicks: number[];
+  dailyClicksTimeline: DailyClickEntry[];
+  newsletterHistory: NewsletterHistoryRecord[];
+  averageClicksPerNewsletter: number;
+  newsletterCount: number;
+  lastNewsletterSentAt?: string | null;
+  relatedDepartments: string[];
 }

@@ -214,11 +214,37 @@ checkoutRouter.post("/confirm", requireAuth, async (req, res, next) => {
 
 checkoutRouter.post("/upsell", requireAuth, async (req, res, next) => {
   try {
-    const payload = z.object({ adId: z.string().min(4) }).parse(req.body);
+    const payload = z
+      .object({
+        adId: z.string().min(4),
+        returnTo: z.string().optional(),
+      })
+      .parse(req.body);
+    const returnTo = sanitizeReturnTo(payload.returnTo);
+    const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+    const successUrl = buildRedirectUrl(
+      config.STRIPE_SUCCESS_URL,
+      origin,
+      "/dashboard",
+      {
+        upgraded: "true",
+        session_id: "{CHECKOUT_SESSION_ID}",
+        ...(returnTo ? { returnTo } : {}),
+      },
+    );
+    const cancelUrl = buildRedirectUrl(
+      config.STRIPE_CANCEL_URL,
+      origin,
+      "/upsell",
+      {
+        canceled: "1",
+        ...(returnTo ? { returnTo } : {}),
+      },
+    );
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
-      success_url: config.STRIPE_SUCCESS_URL,
-      cancel_url: config.STRIPE_CANCEL_URL,
+      success_url: successUrl,
+      cancel_url: cancelUrl,
       metadata: {
         userId: req.user?.sub ?? "",
         adId: payload.adId,

@@ -72,6 +72,10 @@ test_endpoint() {
 
 # Générer un token admin
 echo "1. Génération du token admin..."
+# Utiliser JWT_SECRET depuis l'environnement ou une valeur de test par défaut
+JWT_SECRET="${JWT_SECRET:-test-secret-for-development-only-min-16-chars}"
+export JWT_SECRET
+
 ADMIN_DATA=$(node -e "
 import('@prisma/client').then(async ({ PrismaClient }) => {
   const prisma = new PrismaClient();
@@ -80,7 +84,7 @@ import('@prisma/client').then(async ({ PrismaClient }) => {
     const jwt = (await import('jsonwebtoken')).default;
     const token = jwt.sign(
       { sub: user.id, role: 'ADMIN' },
-      'change-me-in-production-min-16-chars',
+      process.env.JWT_SECRET || 'test-secret-for-development-only-min-16-chars',
       { expiresIn: '1h' }
     );
     console.log(token);

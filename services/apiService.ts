@@ -7,6 +7,7 @@ import {
   NewsletterJobInfo,
   NewsletterTemplate,
   NewsletterAnalyticsStats,
+  AdPerformanceStats,
 } from "../types";
 
 const resolveApiBase = () => {
@@ -32,11 +33,60 @@ export const resolveAssetUrl = (url?: string) => {
   return url;
 };
 
+const DEFAULT_FETCH_TIMEOUT_MS = 30_000;
+const MAX_CSRF_ATTEMPTS = 2;
+const MAX_REFRESH_ATTEMPTS = 1;
+
+type RequestControlOptions = {
+  allowRefresh?: boolean;
+  allowCsrfRetry?: boolean;
+  csrfAttempts?: number;
+  refreshAttempts?: number;
+  timeoutMs?: number;
+};
+
+const fetchWithTimeout = async (
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+) => {
+  const controller = new AbortController();
+  const { signal, ...restInit } = init;
+  let cleanupSignal: (() => void) | undefined;
+
+  if (signal) {
+    if (signal.aborted) {
+      controller.abort();
+    } else {
+      const onAbort = () => controller.abort();
+      signal.addEventListener("abort", onAbort);
+      cleanupSignal = () => signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(input, { ...restInit, signal: controller.signal });
+  } catch (error) {
+    if (error instanceof Error && error.name === "AbortError") {
+      throw new Error(`Requête vers ${input} annulée après ${timeoutMs}ms`);
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    cleanupSignal?.();
+  }
+};
 let csrfToken: string | null = null;
 
-const fetchCsrfToken = async () => {
+const fetchCsrfToken = async (timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) => {
   if (csrfToken) return csrfToken;
-  const response = await fetch(`${API_BASE}/auth/csrf`, { credentials: "include" });
+  const response = await fetchWithTimeout(
+    `${API_BASE}/auth/csrf`,
+    { credentials: "include" },
+    timeoutMs,
+  );
   if (!response.ok) {
     throw new Error("Failed to fetch CSRF token");
   }
@@ -48,8 +98,13 @@ const fetchCsrfToken = async () => {
 const request = async <T>(
   path: string,
   options: RequestInit = {},
-  allowRefresh = true,
-  allowCsrfRetry = true,
+  {
+    allowRefresh = true,
+    allowCsrfRetry = true,
+    csrfAttempts = 0,
+    refreshAttempts = 0,
+    timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+  }: RequestControlOptions = {},
 ): Promise<T> => {
   const headers = new Headers(options.headers);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
@@ -58,27 +113,60 @@ const request = async <T>(
 
   const method = (options.method ?? "GET").toUpperCase();
   if (!["GET", "HEAD", "OPTIONS"].includes(method) && path !== "/auth/csrf") {
-    const token = await fetchCsrfToken();
+    const token = await fetchCsrfToken(timeoutMs);
     if (token) {
       headers.set("X-CSRF-Token", token);
     }
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-  });
+  const response = await fetchWithTimeout(
+    `${API_BASE}${path}`,
+    {
+      ...options,
+      headers,
+      credentials: "include",
+    },
+    timeoutMs,
+  );
 
-  if (response.status === 401 && allowRefresh && !path.startsWith("/auth/")) {
-    await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include" });
-    return request<T>(path, options, false, allowCsrfRetry);
+  if (response.status === 401) {
+    if (
+      allowRefresh &&
+      refreshAttempts < MAX_REFRESH_ATTEMPTS &&
+      !path.startsWith("/auth/")
+    ) {
+      const refreshResponse = await fetchWithTimeout(
+        `${API_BASE}/auth/refresh`,
+        { method: "POST", credentials: "include" },
+        timeoutMs,
+      );
+      if (!refreshResponse.ok) {
+        throw new Error("Session refresh failed");
+      }
+      return request<T>(path, options, {
+        allowRefresh: false,
+        allowCsrfRetry,
+        csrfAttempts,
+        refreshAttempts: refreshAttempts + 1,
+        timeoutMs,
+      });
+    }
+    throw new Error("Session expirée, veuillez vous reconnecter");
   }
 
   if (response.status === 403 && allowCsrfRetry) {
+    if (csrfAttempts >= MAX_CSRF_ATTEMPTS) {
+      throw new Error("Jeton CSRF invalide après plusieurs tentatives");
+    }
     csrfToken = null;
-    await fetchCsrfToken();
-    return request<T>(path, options, allowRefresh, false);
+    await fetchCsrfToken(timeoutMs);
+    return request<T>(path, options, {
+      allowRefresh,
+      allowCsrfRetry,
+      csrfAttempts: csrfAttempts + 1,
+      refreshAttempts,
+      timeoutMs,
+    });
   }
 
   if (!response.ok) {
@@ -94,14 +182,37 @@ const request = async <T>(
   return response.json() as Promise<T>;
 };
 
-const download = async (path: string, allowRefresh = true): Promise<Blob> => {
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: "include",
-  });
+const download = async (
+  path: string,
+  allowRefresh = true,
+  refreshAttempts = 0,
+  timeoutMs = DEFAULT_FETCH_TIMEOUT_MS,
+): Promise<Blob> => {
+  const response = await fetchWithTimeout(
+    `${API_BASE}${path}`,
+    {
+      credentials: "include",
+    },
+    timeoutMs,
+  );
 
-  if (response.status === 401 && allowRefresh && !path.startsWith("/auth/")) {
-    await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "include" });
-    return download(path, false);
+  if (response.status === 401) {
+    if (
+      allowRefresh &&
+      refreshAttempts < MAX_REFRESH_ATTEMPTS &&
+      !path.startsWith("/auth/")
+    ) {
+      const refreshResponse = await fetchWithTimeout(
+        `${API_BASE}/auth/refresh`,
+        { method: "POST", credentials: "include" },
+        timeoutMs,
+      );
+      if (!refreshResponse.ok) {
+        throw new Error("Session refresh failed");
+      }
+      return download(path, false, refreshAttempts + 1, timeoutMs);
+    }
+    throw new Error("Session expirée, veuillez vous reconnecter");
   }
 
   if (!response.ok) {
@@ -281,7 +392,7 @@ export const apiService = {
         totalClicks: number;
         avgCtr: number;
       }>("/analytics/overview"),
-    adStats: (id: string) => request(`/analytics/ads/${id}`),
+    adStats: (id: string) => request<AdPerformanceStats>(`/analytics/ads/${id}`),
     newsletterStats: (jobId: string) => request<NewsletterAnalyticsStats>(`/analytics/newsletter/${jobId}`),
   },
   checkout: {

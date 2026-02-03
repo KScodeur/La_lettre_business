@@ -31,6 +31,8 @@ import { templatesRouter } from "./routes/templates.js";
 import { uploadsRouter } from "./routes/uploads.js";
 import { usersRouter } from "./routes/users.js";
 import { webhooksRouter } from "./routes/webhooks.js";
+import { requireAdmin, requireAuth } from "./middleware/auth.js";
+import { getBullBoardRouter } from "./queues/bullBoard.js";
 
 export const createApp = () => {
   const app = express();
@@ -70,14 +72,28 @@ export const createApp = () => {
           styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
           fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
           imgSrc: ["'self'", "data:", "blob:"],
-          connectSrc: ["'self'", "http://localhost:*"],
+          connectSrc: ["'self'", "http://localhost:3000", "http://localhost:4000"],
         },
       },
     }),
   );
   app.use(compression());
   app.use(cookieParser());
-  const logger = pino({ level: config.LOG_LEVEL });
+  const logger = pino(
+    { level: config.LOG_LEVEL },
+    process.env.NODE_ENV === 'development'
+      ? pino.transport({
+          target: 'pino-pretty',
+          options: {
+            colorize: true,
+            translateTime: 'SYS:standard',
+            ignore: 'pid,hostname,reqId',
+            errorLikeObjectKeys: ['err', 'error'],
+            errorProps: 'err,error',
+          }
+        })
+      : undefined
+  );
   app.use(
     pinoHttp({
       logger,
@@ -88,19 +104,23 @@ export const createApp = () => {
         `${req.method} ${req.url} ${res.statusCode}`,
     }),
   );
-  app.use(
-    rateLimit({
-      windowMs: 15 * 60 * 1000,
-      limit: 100,
-      standardHeaders: "draft-7",
-      legacyHeaders: false,
-      keyGenerator: resolveRateLimitKey,
-      skip: (req) => {
-        // Skip rate limiting for auth and admin routes (authenticated users)
-        return req.path.startsWith("/auth/") || req.path.startsWith("/admin/");
-      },
-    }),
-  );
+  const generalRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 100,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    keyGenerator: resolveRateLimitKey,
+    skip: (req) => req.path.startsWith("/auth/"),
+  });
+  const adminRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 30,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    keyGenerator: resolveRateLimitKey,
+  });
+
+  app.use(generalRateLimiter);
   app.use("/webhooks", express.raw({ type: "application/json" }));
   app.use(express.json({ limit: "2mb" }));
   app.use(sanitizeBody);
@@ -145,7 +165,11 @@ export const createApp = () => {
 
   app.use("/auth", authRouter);
   app.use("/users", usersRouter);
-  app.use("/admin", adminRouter);
+  app.use("/admin", adminRateLimiter, adminRouter);
+  const bullBoardRouter = getBullBoardRouter();
+  if (bullBoardRouter) {
+    app.use("/admin/queues", requireAuth, requireAdmin, adminRateLimiter, bullBoardRouter);
+  }
   app.use("/ads", adsRouter);
   app.use("/packs", packsRouter);
   app.use("/checkout", checkoutRouter);

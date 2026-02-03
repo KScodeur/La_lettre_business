@@ -86,6 +86,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import CsvImportModal from '../components/CsvImportModal';
 import { EmailProviderList } from '../components/EmailProviderList';
 import { EmailProviderForm } from '../components/EmailProviderForm';
+import TemplateEditor from '../components/TemplateEditor';
 
 // --- MOCK DATA FOR CHARTS ---
 // Les données sont maintenant chargées dynamiquement depuis l'API
@@ -129,8 +130,8 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 const FillRateBar = ({ percentage }: { percentage: number }) => {
     let color = 'bg-green-500';
-    if (percentage > 50) color = 'bg-yellow-500';
-    if (percentage > 80) color = 'bg-red-500';
+    if (percentage >= 50) color = 'bg-yellow-500';
+    if (percentage >= 80) color = 'bg-red-500';
 
     return (
         <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
@@ -1843,13 +1844,10 @@ const Admin = () => {
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-500 uppercase">HTML</label>
-              <textarea
+              <TemplateEditor
                 value={templateForm.html}
-                onChange={(event) => setTemplateForm((prev) => ({ ...prev, html: event.target.value }))}
-                rows={6}
-                className="w-full px-4 py-3 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono text-xs"
-                placeholder="<html>...</html>"
+                onChange={(newValue) => setTemplateForm((prev) => ({ ...prev, html: newValue }))}
+                label="Contenu HTML du template"
               />
             </div>
 

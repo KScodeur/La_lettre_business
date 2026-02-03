@@ -3,7 +3,7 @@ import type { NewsletterConfig } from '@prisma/client';
 import { createNewsletterQueue, NEWSLETTER_JOB_NAME } from '../queues/newsletterQueue.js';
 import { config } from '../config.js';
 import { logger } from '../logger.js';
-import { selectAffiliateOffers, isAdActive } from '../services/newsletterSelection.js';
+import { selectAffiliateOffers, isAdActive, getDepartmentsForCountry } from '../services/newsletterSelection.js';
 
 /**
  * Cron Job pour générer automatiquement les newsletters

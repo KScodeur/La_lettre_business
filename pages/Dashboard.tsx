@@ -1,7 +1,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil, Copy } from 'lucide-react';
+import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil, Copy, FileText, FileSpreadsheet } from 'lucide-react';
 import { apiService } from '../services/apiService';
 import { notificationService } from '../services/notificationService';
 import { Ad, AdStatus, User } from '../types';
@@ -90,19 +90,19 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       .then(([adsResult, statsResult, transactionsResult]) => {
         // Handle ads
         if (adsResult.status === 'fulfilled') {
-          console.log('Ads received from API:', adsResult.value);
+          if (import.meta.env.DEV) console.log('Ads received from API:', adsResult.value);
           setAds(adsResult.value);
         } else {
-          console.error('Error fetching ads:', adsResult.reason);
+          if (import.meta.env.DEV) console.error('Error fetching ads:', adsResult.reason);
           setAds([]);
         }
 
         // Handle stats
         if (statsResult.status === 'fulfilled') {
-          console.log('Stats received from API:', statsResult.value);
+          if (import.meta.env.DEV) console.log('Stats received from API:', statsResult.value);
           setOverview(statsResult.value);
         } else {
-          console.error('Error fetching stats:', statsResult.reason);
+          if (import.meta.env.DEV) console.error('Error fetching stats:', statsResult.reason);
           setOverview({ adsCount: 0, publishedCount: 0, pendingCount: 0, totalClicks: 0, avgCtr: 0 });
         }
 
@@ -114,14 +114,14 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
             .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
           setTotalSpent(spent);
         } else {
-          console.error('Error fetching transactions:', transactionsResult.reason);
+          if (import.meta.env.DEV) console.error('Error fetching transactions:', transactionsResult.reason);
           setTransactions([]);
         }
 
         setLoading(false);
       })
       .catch((error) => {
-        console.error('Unexpected error fetching dashboard data:', error);
+        if (import.meta.env.DEV) console.error('Unexpected error fetching dashboard data:', error);
         setLoading(false);
       });
   };
@@ -129,6 +129,93 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   useEffect(() => {
     fetchDashboardData();
   }, [location.key]);
+
+  const handleExportOverviewCsv = async () => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/overview`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error('Erreur lors de l\'export CSV');
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stats-overview-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Erreur export CSV:', error);
+      alert('Erreur lors de l\'export CSV');
+    }
+  };
+
+  const handleExportOverviewPdf = async () => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/overview/pdf`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error('Erreur lors de l\'export PDF');
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `stats-overview-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Erreur export PDF:', error);
+      alert('Erreur lors de l\'export PDF');
+    }
+  };
+
+  const handleExportAdsListCsv = async () => {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const response = await fetch(
+        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/ads`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) throw new Error('Erreur lors de l\'export CSV');
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ads-list-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Erreur export CSV:', error);
+      alert('Erreur lors de l\'export CSV');
+    }
+  };
 
   useEffect(() => {
     if ('Notification' in window && Notification.permission === 'default') {
@@ -214,6 +301,37 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
             </button>
         </div>
       )}
+
+      {/* Export Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h2 className="text-xl font-bold text-slate-900">{t('dash.kpi.title') || 'Statistiques globales'}</h2>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExportOverviewCsv}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
+            title="Exporter les statistiques globales en CSV"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Stats CSV
+          </button>
+          <button
+            onClick={handleExportOverviewPdf}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
+            title="Exporter les statistiques globales en PDF"
+          >
+            <FileText className="w-4 h-4" />
+            Stats PDF
+          </button>
+          <button
+            onClick={handleExportAdsListCsv}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
+            title="Exporter la liste des annonces en CSV"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            Annonces CSV
+          </button>
+        </div>
+      </div>
 
       {/* KPI Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

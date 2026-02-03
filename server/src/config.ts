@@ -47,6 +47,7 @@ const configSchema = z.object({
   STRIPE_SUCCESS_URL: z.string().optional(),
   STRIPE_CANCEL_URL: z.string().optional(),
   ADMIN_IMPORT_TOKEN: z.string().optional(),
+  NEWSLETTER_MAX_SLOTS: z.coerce.number().min(1).optional(),
 });
 
 export const config = configSchema.parse({
@@ -79,4 +80,5 @@ export const config = configSchema.parse({
   STRIPE_SUCCESS_URL: process.env.STRIPE_SUCCESS_URL,
   STRIPE_CANCEL_URL: process.env.STRIPE_CANCEL_URL,
   ADMIN_IMPORT_TOKEN: process.env.ADMIN_IMPORT_TOKEN,
+  NEWSLETTER_MAX_SLOTS: process.env.NEWSLETTER_MAX_SLOTS,
 });

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import type { Ad, AffiliateOffer, Prisma } from '@prisma/client';
 import { prisma } from '../db/prisma.js';
 import { requireAdmin, requireAuth } from '../middleware/auth.js';
 import { config } from '../config.js';
@@ -7,8 +8,25 @@ import { createNewsletterQueue, NEWSLETTER_JOB_NAME } from '../queues/newsletter
 import { buildNewsletterHtml, type NewsletterJobWithItems } from '../services/newsletterService.js';
 import { sendNewsletterToSubscribers } from '../services/emailService.js';
 import { selectAffiliateOffers, isAdActive } from '../services/newsletterSelection.js';
+import { listSavedNewsletters, getNewsletterHtml } from '../services/newsletterFileService.js';
 
 export const newslettersRouter = Router();
+
+type NewsletterPreviewItem =
+  | { type: 'CLIENT'; ad: Ad }
+  | { type: 'AFFILIATE'; affiliate: AffiliateOffer };
+
+type NewsletterJobItem =
+  | { type: 'CLIENT'; adId: string }
+  | { type: 'AFFILIATE'; affiliateId: string };
+
+const createClientPreviewItem = (ad: Ad): NewsletterPreviewItem => ({ type: 'CLIENT', ad });
+const createAffiliatePreviewItem = (affiliate: AffiliateOffer): NewsletterPreviewItem => ({
+  type: 'AFFILIATE',
+  affiliate,
+});
+
+const resolveMaxNewsletterSlots = () => config.NEWSLETTER_MAX_SLOTS ?? 10;
 
 newslettersRouter.get('/configs', requireAuth, requireAdmin, async (_req, res, next) => {
   try {
@@ -49,7 +67,7 @@ newslettersRouter.post('/preview', requireAuth, requireAdmin, async (req, res, n
       })
       .parse(req.body);
 
-    const maxSlots = 10;
+    const maxSlots = resolveMaxNewsletterSlots();
     const ads = await prisma.ad.findMany({
       where: {
         status: { in: ['PUBLISHED', 'SCHEDULED'] },
@@ -66,7 +84,7 @@ newslettersRouter.post('/preview', requireAuth, requireAdmin, async (req, res, n
     // Filtrer les annonces actives (vérifier les dates)
     const activeAds = ads.filter(isAdActive);
 
-    const items = activeAds.map((ad) => ({ type: 'CLIENT', data: ad }));
+    const items: NewsletterPreviewItem[] = activeAds.map(createClientPreviewItem);
     if (items.length < maxSlots) {
       const affiliates = await selectAffiliateOffers(
         payload.country,
@@ -74,7 +92,7 @@ newslettersRouter.post('/preview', requireAuth, requireAdmin, async (req, res, n
         maxSlots - items.length,
         false,
       );
-      affiliates.forEach((offer) => items.push({ type: 'AFFILIATE', data: offer }));
+      affiliates.forEach((offer) => items.push(createAffiliatePreviewItem(offer)));
     }
 
     return res.json(items);
@@ -92,7 +110,7 @@ newslettersRouter.post('/preview-html', requireAuth, requireAdmin, async (req, r
       })
       .parse(req.body);
 
-    const maxSlots = 10;
+    const maxSlots = resolveMaxNewsletterSlots();
     const ads = await prisma.ad.findMany({
       where: {
         status: { in: ['PUBLISHED', 'SCHEDULED'] },
@@ -109,7 +127,7 @@ newslettersRouter.post('/preview-html', requireAuth, requireAdmin, async (req, r
     // Filtrer les annonces actives (vérifier les dates)
     const activeAds = ads.filter(isAdActive);
 
-    const items = activeAds.map((ad) => ({ type: 'CLIENT' as const, ad }));
+    const items = activeAds.map(createClientPreviewItem);
     if (items.length < maxSlots) {
       const affiliates = await selectAffiliateOffers(
         payload.country,
@@ -117,7 +135,7 @@ newslettersRouter.post('/preview-html', requireAuth, requireAdmin, async (req, r
         maxSlots - items.length,
         false,
       );
-      affiliates.forEach((offer) => items.push({ type: 'AFFILIATE' as const, affiliate: offer }));
+      affiliates.forEach((offer) => items.push(createAffiliatePreviewItem(offer)));
     }
 
     const html = await buildNewsletterHtml({
@@ -177,7 +195,7 @@ newslettersRouter.post('/send', requireAuth, requireAdmin, async (req, res, next
       return res.status(404).json({ message: 'Config not found' });
     }
 
-    const maxSlots = 10;
+    const maxSlots = resolveMaxNewsletterSlots();
     const ads = await prisma.ad.findMany({
       where: {
         status: { in: ['PUBLISHED', 'SCHEDULED'] },
@@ -191,7 +209,12 @@ newslettersRouter.post('/send', requireAuth, requireAdmin, async (req, res, next
       ],
     });
 
-    const items = ads.map((ad) => ({ type: 'CLIENT' as const, adId: ad.id }));
+    const activeAds = ads.filter(isAdActive);
+    const items: NewsletterJobItem[] = activeAds.map((ad) => ({
+      type: 'CLIENT' as const,
+      adId: ad.id,
+    }));
+
     if (items.length < maxSlots) {
       const affiliates = await selectAffiliateOffers(
         payload.country,
@@ -248,7 +271,7 @@ newslettersRouter.get('/jobs', requireAuth, requireAdmin, async (req, res, next)
   try {
     const { country, department, status } = req.query;
 
-    const where: any = {};
+    const where: Prisma.NewsletterJobWhereInput = {};
 
     if (country) {
       where.country = country;
@@ -347,6 +370,79 @@ newslettersRouter.get('/jobs/:id/export', requireAuth, requireAdmin, async (req,
       'Content-Disposition',
       `attachment; filename="newsletter-${job.country}-${job.departmentCode || 'all'}-${job.scheduledAt.toISOString().split('T')[0]}.html"`,
     );
+    return res.send(html);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+// =============================================================================
+// ENDPOINTS POUR LES FICHIERS HTML SAUVEGARDÉS
+// =============================================================================
+
+/**
+ * Liste toutes les newsletters sauvegardées pour un pays et une date
+ * GET /api/newsletters/saved?country=France&date=2026-01-29
+ */
+newslettersRouter.get('/saved', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { country, date } = req.query;
+
+    if (!country || typeof country !== 'string') {
+      return res.status(400).json({ message: 'Country parameter is required' });
+    }
+
+    const searchDate = date ? new Date(date as string) : undefined;
+
+    const newsletters = await listSavedNewsletters(country, searchDate);
+
+    return res.json({
+      country,
+      date: searchDate?.toISOString().split('T')[0],
+      count: newsletters.length,
+      newsletters,
+    });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+/**
+ * Télécharge le fichier HTML d'une newsletter sauvegardée
+ * GET /api/newsletters/saved/download?country=France&department=75&date=2026-01-29
+ */
+newslettersRouter.get('/saved/download', requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const { country, department, date } = req.query;
+
+    if (!country || typeof country !== 'string') {
+      return res.status(400).json({ message: 'Country parameter is required' });
+    }
+
+    if (!date || typeof date !== 'string') {
+      return res.status(400).json({ message: 'Date parameter is required' });
+    }
+
+    const searchDate = new Date(date);
+    const departmentCode = (department as string) || null;
+
+    // Récupérer le contenu HTML
+    const html = await getNewsletterHtml(country, departmentCode, searchDate);
+
+    if (!html) {
+      return res.status(404).json({
+        message: 'Newsletter HTML file not found',
+        country,
+        department: departmentCode,
+        date: searchDate.toISOString().split('T')[0],
+      });
+    }
+
+    // Envoyer le fichier HTML
+    const fileName = `newsletter-${country}-${departmentCode || 'all'}-${searchDate.toISOString().split('T')[0]}.html`;
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
     return res.send(html);
   } catch (error) {
     return next(error);

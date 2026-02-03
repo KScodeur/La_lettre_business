@@ -17,13 +17,22 @@ const Upsell = () => {
 
   const handleUpgrade = async () => {
     setUpgrading(true);
-    // Call service to mark the last created ad as premium
     const adId = localStorage.getItem('last_ad_id');
-    if (adId) {
-      await apiService.ads.upgradePremium(adId);
+    if (!adId) {
+      console.error("Cannot upgrade: missing ad id");
+      setUpgrading(false);
+      return;
     }
-    // Redirect with a query param to show the success banner
-    navigate('/dashboard?upgraded=true');
+    try {
+      const { checkoutUrl } = await apiService.checkout.upsell(adId);
+      if (!checkoutUrl) {
+        throw new Error("Checkout URL manquante");
+      }
+      window.location.assign(checkoutUrl);
+    } catch (error) {
+      console.error("Failed to start premium upsell:", error);
+      setUpgrading(false);
+    }
   };
 
   const handleSkip = () => {

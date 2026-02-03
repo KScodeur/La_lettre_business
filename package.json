@@ -28,6 +28,7 @@
     "@prisma/client": "^6.19.2",
     "@sentry/react": "^9.42.0",
     "@tanstack/react-query": "^5.90.20",
+    "@tinymce/tinymce-react": "^6.3.0",
     "bcryptjs": "^3.0.3",
     "handlebars": "^4.7.8",
     "lucide-react": "^0.562.0",

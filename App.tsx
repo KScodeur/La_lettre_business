@@ -1,5 +1,5 @@
-import React, { Suspense, useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Layout from './components/Layout';
@@ -24,6 +24,7 @@ const queryClient = new QueryClient({
 const Landing = React.lazy(() => import('./pages/Landing'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard'));
 const Ads = React.lazy(() => import('./pages/Ads'));
+const AdDetail = React.lazy(() => import('./pages/AdDetail'));
 const Stats = React.lazy(() => import('./pages/Stats'));
 const CreateAd = React.lazy(() => import('./pages/CreateAd'));
 const Pricing = React.lazy(() => import('./pages/Pricing'));
@@ -41,10 +42,32 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ user, children, onLogout }: ProtectedRouteProps) => {
+  const location = useLocation();
+  const queryParams = new URLSearchParams(location.search);
+  const allowAdminUserView = queryParams.get('asUser') === '1';
+
   if (!user) return <Navigate to="/login" replace />;
-  if (user.role === UserRole.ADMIN) return <Navigate to="/admin/overview" replace />;
-  return <Layout user={user} onLogout={onLogout}>{children}</Layout>;
+  if (user.role === UserRole.ADMIN && !allowAdminUserView) {
+    return <Navigate to="/admin/overview" replace />;
+  }
+
+  const showAdminBanner = user.role === UserRole.ADMIN && allowAdminUserView;
+
+  return (
+    <Layout user={user} onLogout={onLogout}>
+      {showAdminBanner && (
+        <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-800">
+          Vous naviguez en tant qu'administrateur dans l'espace utilisateur. Les actions sont consignées.
+        </div>
+      )}
+      {children}
+    </Layout>
+  );
 };
+
+const wrapWithErrorBoundary = (key: string, element: React.ReactElement) => (
+  <ErrorBoundary key={key}>{element}</ErrorBoundary>
+);
 
 const App = () => {
   const user = useSessionStore((state) => state.user);
@@ -53,19 +76,52 @@ const App = () => {
 
   const handleLogout = () => setUser(null);
 
-  useEffect(() => {
-    const loadSession = async () => {
-      try {
-        const me = await apiService.users.getMe();
-        setUser(me);
-      } catch {
-        setUser(null);
-      } finally {
+  const initialLoadRef = useRef(true);
+
+  const wrapUserRoute = (key: string, element: React.ReactElement) =>
+    wrapWithErrorBoundary(
+      `user-${key}`,
+      <ProtectedRoute user={user} onLogout={handleLogout}>
+        {element}
+      </ProtectedRoute>,
+    );
+
+  const wrapAdminRoute = (key: string, element: React.ReactElement) =>
+    wrapWithErrorBoundary(
+      `admin-${key}`,
+      <ProtectedAdminRoute user={user} onLogout={handleLogout}>
+        {element}
+      </ProtectedAdminRoute>,
+    );
+
+  const refreshSession = useCallback(async () => {
+    try {
+      const me = await apiService.users.getMe();
+      setUser(me);
+    } catch {
+      setUser(null);
+    } finally {
+      if (initialLoadRef.current) {
         setIsLoading(false);
+        initialLoadRef.current = false;
       }
+    }
+  }, [setUser]);
+
+  useEffect(() => {
+    refreshSession();
+
+    if (typeof window === 'undefined') return;
+
+    const intervalId = window.setInterval(refreshSession, 5 * 60 * 1000);
+    const handleFocus = () => refreshSession();
+
+    window.addEventListener('focus', handleFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', handleFocus);
     };
-    loadSession();
-  }, []);
+  }, [refreshSession]);
 
   if (isLoading) {
     return <div className="min-h-screen flex items-center justify-center">Chargement...</div>;
@@ -83,79 +139,76 @@ const App = () => {
                 <Route path="/login" element={<Login onLogin={setUser} />} />
                 <Route path="/unauthorized" element={<Unauthorized />} />
 
-                <Route path="/dashboard" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Dashboard user={user} />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/dashboard"
+                  element={wrapUserRoute('dashboard', <Dashboard user={user} />)}
+                />
 
-                <Route path="/ads" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Ads user={user} />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/ads"
+                  element={wrapUserRoute('ads', <Ads user={user} />)}
+                />
 
-                <Route path="/stats" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Stats />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/ads/:id"
+                  element={wrapUserRoute('ads-detail', <AdDetail />)}
+                />
 
-                <Route path="/create" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <CreateAd user={user} onUpdateUser={setUser} />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/stats"
+                  element={wrapUserRoute('stats', <Stats />)}
+                />
 
-                <Route path="/upsell" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Upsell />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/create"
+                  element={wrapUserRoute('create', <CreateAd user={user} onUpdateUser={setUser} />)}
+                />
 
-                <Route path="/pricing" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Pricing user={user} onUpdateUser={setUser} />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/upsell"
+                  element={wrapUserRoute('upsell', <Upsell />)}
+                />
 
-                <Route path="/billing" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
+                <Route
+                  path="/pricing"
+                  element={wrapUserRoute('pricing', <Pricing user={user} onUpdateUser={setUser} />)}
+                />
+
+                <Route
+                  path="/billing"
+                  element={wrapUserRoute('billing', (
                     <Settings user={user} onUpdateUser={setUser} initialTab="billing" />
-                  </ProtectedRoute>
-                } />
+                  ))}
+                />
 
-                <Route path="/settings" element={
-                  <ProtectedRoute user={user} onLogout={handleLogout}>
-                    <Settings user={user} onUpdateUser={setUser} />
-                  </ProtectedRoute>
-                } />
+                <Route
+                  path="/settings"
+                  element={wrapUserRoute('settings', <Settings user={user} onUpdateUser={setUser} />)}
+                />
 
                 {/* Admin Routes */}
-                <Route path="/admin" element={
-                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                    <Navigate to="/admin/overview" replace />
-                  </ProtectedAdminRoute>
-                } />
-                <Route path="/admin/:tab" element={
-                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                    <Admin />
-                  </ProtectedAdminRoute>
-                } />
+                <Route
+                  path="/admin"
+                  element={wrapAdminRoute('admin-root', <Navigate to="/admin/overview" replace />)}
+                />
+                <Route
+                  path="/admin/:tab"
+                  element={wrapAdminRoute('admin-tab', <Admin />)}
+                />
 
-                <Route path="/admin/create-affiliate" element={
-                  <ProtectedAdminRoute user={user} onLogout={handleLogout}>
-                    <CreateAffiliate />
-                  </ProtectedAdminRoute>
-                } />
+                <Route
+                  path="/admin/create-affiliate"
+                  element={wrapAdminRoute('admin-create-affiliate', <CreateAffiliate />)}
+                />
 
                 <Route
                   path="*"
-                  element={
+                  element={wrapWithErrorBoundary(
+                    "wildcard",
                     !user
                       ? <Navigate to="/" replace />
-                      : <Navigate to={user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard'} replace />
-                  }
+                      : <Navigate to={user.role === UserRole.ADMIN ? '/admin/overview' : '/dashboard'} replace />,
+                  )}
                 />
               </Routes>
             </Suspense>

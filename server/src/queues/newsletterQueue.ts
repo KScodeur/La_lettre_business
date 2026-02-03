@@ -4,6 +4,8 @@ import { config } from '../config.js';
 import { prisma } from '../db/prisma.js';
 import { sendNewsletterToSubscribers } from '../services/emailService.js';
 import { sendAlertToAdmin } from '../services/alertService.js';
+import { saveNewsletterHtml } from '../services/newsletterFileService.js';
+import { buildNewsletterHtml, type NewsletterJobWithItems } from '../services/newsletterService.js';
 import { logger } from '../logger.js';
 import { newsletterJobDefaults, newsletterWorkerOptions } from './queueConfig.js';
 
@@ -40,6 +42,48 @@ export const createNewsletterWorker = () => {
         throw new Error('Newsletter job not found');
       }
 
+      // Vérifier que le pays est défini
+      if (!newsletterJob.country) {
+        throw new Error('Newsletter job has no country');
+      }
+
+      await prisma.newsletterJob.update({
+        where: { id: jobId },
+        data: { status: 'GENERATING' },
+      });
+
+      // Construire l'objet conforme au type NewsletterJobWithItems
+      const jobWithItems: NewsletterJobWithItems = {
+        ...newsletterJob,
+        country: newsletterJob.country,
+        config: { country: newsletterJob.country },
+        items: newsletterJob.items.map((item) => ({
+          type: item.type,
+          ad: item.ad ? {
+            title: item.ad.title,
+            body: item.ad.body,
+            targetUrl: item.ad.targetUrl,
+            ctaText: item.ad.ctaText,
+            imageUrl: item.ad.imageUrl,
+          } : null,
+          affiliate: item.affiliate ? {
+            title: item.affiliate.title,
+            body: item.affiliate.body,
+            targetUrl: item.affiliate.targetUrl,
+            ctaText: item.affiliate.ctaText,
+            imageUrl: item.affiliate.imageUrl,
+          } : null,
+        })),
+      };
+
+      // Générer le HTML final (sans subscriberId pour la version fichier)
+      const htmlContent = await buildNewsletterHtml(jobWithItems);
+
+      // Sauvegarder le fichier HTML AVANT l'envoi
+      await saveNewsletterHtml(jobWithItems, htmlContent);
+
+      logger.info({ jobId }, 'Newsletter HTML file saved before sending');
+
       await prisma.newsletterJob.update({
         where: { id: jobId },
         data: { status: 'SENDING' },
@@ -57,6 +101,11 @@ export const createNewsletterWorker = () => {
       ...newsletterWorkerOptions,
     },
   );
+
+  worker.on('completed', async (job) => {
+    const jobId = job.data.jobId as string;
+    logger.info({ jobId }, 'Newsletter job completed successfully');
+  });
 
   worker.on('failed', async (job, err) => {
     const jobId = job?.data?.jobId as string | undefined;

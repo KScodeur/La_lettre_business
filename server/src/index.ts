@@ -2,6 +2,7 @@ import { createApp } from "./app.js";
 import { config } from "./config.js";
 import { prisma } from "./db/prisma.js";
 import { createNewsletterWorker } from "./queues/newsletterQueue.js";
+import { shutdownBullBoard } from "./queues/bullBoard.js";
 import { startNewsletterCron, stopNewsletterCron } from "./jobs/cron.js";
 import * as Sentry from "@sentry/node";
 
@@ -33,6 +34,7 @@ const shutdown = async (signal: string) => {
 //  console.log(`Received ${signal}, shutting down...`);
   server.close(async () => {
     stopNewsletterCron();
+    await shutdownBullBoard();
     if (workerClose) {
       await workerClose.close();
     }

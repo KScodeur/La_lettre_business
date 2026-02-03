@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
-import { AlertTriangle, Copy, Crown, Eye, Filter, Loader2, MapPin, Pencil, Trash2, X, Zap } from 'lucide-react';
+import { AlertTriangle, BarChart, Copy, Crown, Eye, Filter, Loader2, MapPin, Pencil, Trash2, X, Zap } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { apiService } from '../services/apiService';
 import { Ad, AdStatus, User } from '../types';
@@ -240,6 +240,13 @@ const Ads: React.FC<AdsProps> = ({ user }) => {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => navigate(`/ads/${ad.id}`)}
+                          className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-50 rounded-lg transition"
+                          title="Voir les métriques"
+                        >
+                          <BarChart className="w-4 h-4" />
+                        </button>
                         <button
                           onClick={() => setViewAd(ad)}
                           className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
