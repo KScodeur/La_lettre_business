@@ -50,7 +50,6 @@ export const AdminOffers = () => {
       })));
       setPromos(pr);
     } catch (error) {
-      console.error('Error loading offers:', error);
     } finally {
       setLoading(false);
     }
@@ -83,7 +82,6 @@ export const AdminOffers = () => {
       resetPackForm();
       toastSuccess(editingPack ? 'Pack mis à jour' : 'Pack créé');
     } catch (error) {
-      console.error('Error saving pack:', error);
     } finally {
       setActionLoading(false);
     }
@@ -102,7 +100,6 @@ export const AdminOffers = () => {
       await loadData();
       toastSuccess('Pack supprimé avec succès');
     } catch (error) {
-      console.error('Error deleting pack:', error);
     }
   };
 
@@ -137,7 +134,6 @@ export const AdminOffers = () => {
       resetPromoForm();
       toastSuccess('Code promo créé avec succès');
     } catch (error) {
-      console.error('Error saving promo:', error);
     } finally {
       setActionLoading(false);
     }
@@ -156,7 +152,6 @@ export const AdminOffers = () => {
       setPromos(prev => prev.filter(p => p.id !== id));
       toastSuccess('Code promo supprimé avec succès');
     } catch (error) {
-      console.error('Error deleting promo:', error);
     }
   };
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Check, Rocket, Building, ShieldCheck, Zap, Loader2, Tag } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { apiService } from '../services/apiService';
+import { notificationService } from '../services/notificationService';
 import { User, Pack, PromoCode } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 
@@ -61,8 +62,16 @@ const Pricing: React.FC<PricingProps> = ({ user, onUpdateUser }) => {
               // Refresh user data to get updated credits
               const me = await apiService.users.getMe();
               onUpdateUser(me);
+              // Notification de paiement réussi
+              if (me && user) {
+                const creditsGained = me.credits - user.credits;
+                if (creditsGained > 0) {
+                  notificationService.creditsPurchased(creditsGained, me.credits);
+                } else if (me.credits > 0) {
+                  notificationService.paymentSuccess(me.credits);
+                }
+              }
           } catch (error) {
-              console.error("Error confirming payment:", error);
               // Even if confirm fails, try to refresh user data
               try {
                   const me = await apiService.users.getMe();

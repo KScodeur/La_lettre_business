@@ -112,14 +112,16 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
     <button
         type="button"
         onClick={() => setActiveTab(id)}
-        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all ${
+        className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all text-left ${
             activeTab === id 
             ? 'bg-slate-900 text-white shadow-lg' 
             : 'bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900'
         }`}
     >
-        <Icon className={`w-5 h-5 ${activeTab === id ? 'text-white' : 'text-slate-400'}`} />
-        <span>{label}</span>
+        <span className="flex-shrink-0 flex items-center justify-center rounded-full">
+            <Icon className={`w-6 h-6 ${activeTab === id ? 'text-white' : 'text-slate-400'}`} />
+        </span>
+        <span className="flex-1 overflow-hidden whitespace-nowrap text-ellipsis">{label}</span>
     </button>
   );
 

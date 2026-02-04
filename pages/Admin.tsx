@@ -229,7 +229,6 @@ const Admin = () => {
       const templates = await apiService.newsletters.templates.list();
       setNewsletterTemplates(templates);
     } catch (error) {
-      console.error("Unable to load newsletter templates", error);
     }
   }, []);
 
@@ -548,7 +547,6 @@ const Admin = () => {
           setAffiliates(prev => prev.map(a => a.id === aff.id ? { ...a, active: newStatus } : a));
           toastSuccess(`Offre partenaire ${newStatus ? 'activée' : 'désactivée'} avec succès`);
       } catch (error) {
-          console.error('Error toggling affiliate status:', error);
           toastError('Erreur lors de la modification du statut');
       }
   };
@@ -653,7 +651,6 @@ const Admin = () => {
               setAffiliates(updatedAffiliates);
           }
       } catch (error) {
-          console.error('CSV Import error:', error);
           toastError(error instanceof Error ? error.message : 'Erreur lors de l\'import');
       } finally {
           setCsvImporting(false);
@@ -874,11 +871,20 @@ const Admin = () => {
                           <option value="" disabled={newsletterJobs.length > 0}>
                               {newsletterJobs.length > 0 ? 'Choisir un job' : 'Aucun job enregistré'}
                           </option>
-                          {newsletterJobs.map((job) => (
-                              <option key={job.id} value={job.id}>
-                                  {job.status} — {new Date(job.scheduledAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                              </option>
-                          ))}
+                          {newsletterJobs.map((job) => {
+                              const statusLabels: Record<string, string> = {
+                                  'QUEUED': 'En file',
+                                  'SENDING': 'Envoi en cours',
+                                  'SENT': 'Envoyé',
+                                  'FAILED': 'Échoué',
+                                  'GENERATING': 'Génération en cours',
+                              };
+                              return (
+                                  <option key={job.id} value={job.id}>
+                                      {statusLabels[job.status] || job.status} — {new Date(job.scheduledAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                                  </option>
+                              );
+                          })}
                       </select>
                   </div>
 
@@ -904,7 +910,16 @@ const Admin = () => {
                               Envoyé le {new Date(newsletterStats.scheduledAt).toLocaleString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                           </span>
                           <span>
-                              Statut : <strong>{newsletterStats.status}</strong>
+                              Statut : <strong>{(() => {
+                                  const statusLabels: Record<string, string> = {
+                                      'QUEUED': 'En file',
+                                      'SENDING': 'Envoi en cours',
+                                      'SENT': 'Envoyé',
+                                      'FAILED': 'Échoué',
+                                      'GENERATING': 'Génération en cours',
+                                  };
+                                  return statusLabels[newsletterStats.status] || newsletterStats.status;
+                              })()}</strong>
                           </span>
                       </div>
                   )}

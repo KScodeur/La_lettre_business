@@ -5,6 +5,21 @@ interface StatusBadgeProps {
 }
 
 export const StatusBadge = ({ status }: StatusBadgeProps) => {
+  const statusLabels: Record<string, string> = {
+    'ACTIVE': 'Actif',
+    'BANNED': 'Banni',
+    'PENDING': 'En attente',
+    'PUBLISHED': 'Publié',
+    'REJECTED': 'Rejeté',
+    'COMPLETED': 'Terminé',
+    'REFUNDED': 'Remboursé',
+    'QUEUED': 'En file',
+    'SENDING': 'Envoi en cours',
+    'SENT': 'Envoyé',
+    'FAILED': 'Échoué',
+    'GENERATING': 'Génération en cours',
+  };
+
   const styles: Record<string, string> = {
     'ACTIVE': 'bg-green-100 text-green-700',
     'BANNED': 'bg-red-100 text-red-700',
@@ -22,7 +37,7 @@ export const StatusBadge = ({ status }: StatusBadgeProps) => {
 
   return (
     <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wide ${styles[status] || 'bg-slate-100 text-slate-600'}`}>
-      {status}
+      {statusLabels[status] || status}
     </span>
   );
 };

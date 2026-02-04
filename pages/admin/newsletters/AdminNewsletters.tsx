@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiService, API_BASE } from '../../../services/apiService';
+import { notificationService } from '../../../services/notificationService';
 import { useLanguage } from '../../../contexts/LanguageContext';
 import { toastError, toastSuccess } from '../../../utils/toast';
 import { useConfirm as useConfirmDialog } from '../../../components/ConfirmDialog';
@@ -86,7 +87,6 @@ export const AdminNewsletters = () => {
         setAffiliates(affiliatesData);
         setNewsletterTemplates(templates);
       } catch (error) {
-        console.error('Error loading newsletter data:', error);
         toastError('Erreur lors du chargement des données');
       } finally {
         setLoading(false);
@@ -101,7 +101,6 @@ export const AdminNewsletters = () => {
       const templates = await apiService.newsletters.templates.list();
       setNewsletterTemplates(templates);
     } catch (error) {
-      console.error('Unable to load newsletter templates', error);
     }
   }, []);
 
@@ -159,6 +158,7 @@ export const AdminNewsletters = () => {
         await apiService.newsletters.templates.create(payload);
         toastSuccess('Template créé');
       }
+      notificationService.genericSuccess(editingTemplate ? 'Template mis à jour avec succès' : 'Nouveau template créé');
       await refreshTemplates();
       closeTemplateModal();
     } catch (error) {

@@ -28,22 +28,27 @@ import {
 import { User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSelector from './LanguageSelector';
+import { notificationManager } from '../services/notificationManager';
+import { NotificationPanel } from './NotificationPanel';
 
 interface LayoutProps {
   children: React.ReactNode;
   user: User | null;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [flashMsg, setFlashMsg] = useState('');
   const [flashType, setFlashType] = useState<'success' | 'error' | 'info'>('success');
+  const [notifPanelOpen, setNotifPanelOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   const { t } = useLanguage();
   const isAdminArea = location.pathname.startsWith('/admin');
   const isAdmin = user.role === 'ADMIN';
+  const roleLabel = t(`role.${user.role.toLowerCase()}`);
 
   if (!user) return <>{children}</>;
 
@@ -70,6 +75,17 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
     return () => clearTimeout(timeout);
   }, [location.pathname]);
 
+  useEffect(() => {
+    const updateUnreadCount = () => {
+      setUnreadCount(notificationManager.getUnreadCount());
+    };
+
+    updateUnreadCount();
+
+    window.addEventListener('notifications-updated', updateUnreadCount);
+    return () => window.removeEventListener('notifications-updated', updateUnreadCount);
+  }, []);
+
   const NavItem = ({
     path,
     icon: Icon,
@@ -85,18 +101,18 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
   }) => (
     <button
         onClick={() => { navigate(path, state ? { state } : undefined); setIsSidebarOpen(false); }}
-        className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl font-medium transition-colors mb-1 ${
-            isActive(path) 
-            ? 'bg-indigo-50 text-primary' 
+        className={`w-full flex items-center px-4 py-2.5 rounded-xl font-medium transition-colors mb-1 ${
+            isActive(path)
+            ? 'bg-indigo-50 text-primary'
             : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
         }`}
     >
-        <div className="flex items-center gap-3">
-            <Icon className={`w-4 h-4 ${isActive(path) ? 'text-primary' : 'text-slate-400'}`} />
-            <span className="text-sm">{label}</span>
-        </div>
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+                <Icon className={`w-4 h-4 ${isActive(path) ? 'text-primary' : 'text-slate-400'}`} />
+                <span className="text-sm truncate">{label}</span>
+            </div>
         {badge && (
-             <span className="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap">
+             <span className="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ml-2">
                 {badge}
             </span>
         )}
@@ -180,9 +196,9 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
                 </div>
                 <div className="overflow-hidden flex-1">
                 <p className="text-sm font-bold text-slate-900 truncate">{user.name}</p>
-                <p className="text-xs text-slate-500 truncate capitalize">{user.role.toLowerCase()}</p>
+                <p className="text-xs text-slate-500 truncate">{roleLabel}</p>
                 </div>
-                <button onClick={(e) => { e.stopPropagation(); onLogout(); }} className="text-slate-400 hover:text-red-500 p-1" title={t('nav.logout')}>
+                <button onClick={async (e) => { e.stopPropagation(); await onLogout(); navigate('/login'); }} className="text-slate-400 hover:text-red-500 p-1" title={t('nav.logout')}>
                     <LogOut className="w-4 h-4" />
                 </button>
             </div>
@@ -244,9 +260,16 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
               </div>
             )}
             
-            <button className="relative p-2 text-slate-500 hover:text-primary transition">
+            <button
+              onClick={() => setNotifPanelOpen(!notifPanelOpen)}
+              className="relative p-2 text-slate-500 hover:text-primary transition"
+            >
               <Bell className="w-6 h-6" />
-              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 border-2 border-white rounded-full"></span>
+              {unreadCount > 0 && (
+                <span className="absolute top-1 right-1 w-5 h-5 flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
             </button>
 
             {!isAdmin && (
@@ -290,6 +313,11 @@ const Layout: React.FC<LayoutProps> = ({ children, user, onLogout }) => {
             {children}
           </div>
         </div>
+
+        <NotificationPanel
+          isOpen={notifPanelOpen}
+          onClose={() => setNotifPanelOpen(false)}
+        />
       </main>
     </div>
   );

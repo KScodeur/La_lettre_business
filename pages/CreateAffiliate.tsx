@@ -57,7 +57,6 @@ const CreateAffiliate: React.FC = () => {
 
       navigate(`/admin?tab=${returnTab}`);
     } catch (error) {
-      console.error('Error saving affiliate:', error);
       setIsPublishing(false);
     }
   };

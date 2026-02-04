@@ -19,7 +19,6 @@ const Upsell = () => {
     setUpgrading(true);
     const adId = localStorage.getItem('last_ad_id');
     if (!adId) {
-      console.error("Cannot upgrade: missing ad id");
       setUpgrading(false);
       return;
     }
@@ -30,7 +29,6 @@ const Upsell = () => {
       }
       window.location.assign(checkoutUrl);
     } catch (error) {
-      console.error("Failed to start premium upsell:", error);
       setUpgrading(false);
     }
   };

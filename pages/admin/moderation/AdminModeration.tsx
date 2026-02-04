@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Gavel, Check, X } from 'lucide-react';
 import { apiService } from '../../../services/apiService';
+import { notificationService } from '../../../services/notificationService';
 import { Ad, AdStatus } from '../../../types';
 
 export const AdminModeration = () => {
@@ -32,7 +33,6 @@ export const AdminModeration = () => {
         targetUrl: ad.targetUrl
       })));
     } catch (error) {
-      console.error('Error loading ads:', error);
     } finally {
       setLoading(false);
     }
@@ -49,8 +49,14 @@ export const AdminModeration = () => {
     try {
       const updated = await apiService.admin.updateAdStatus(ad.id, status);
       setAds(ads.map(a => a.id === ad.id ? { ...a, status: (updated as any).status } : a));
+
+      // Envoyer la notification appropriée
+      if (status === AdStatus.PUBLISHED) {
+        notificationService.adApproved(ad.title);
+      } else if (status === AdStatus.REJECTED) {
+        notificationService.adRejected(ad.title);
+      }
     } catch (error) {
-      console.error('Error moderating ad:', error);
     } finally {
       setActionLoading(false);
     }

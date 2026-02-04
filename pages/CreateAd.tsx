@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { apiService, resolveAssetUrl } from '../services/apiService';
 import { aiService } from '../services/aiService';
+import { notificationService } from '../services/notificationService';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Ad, User } from '../types';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -249,6 +250,7 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
             type: 'success',
             message: "Annonce mise a jour avec succes.",
           }));
+          notificationService.adPublished(formData.title);
           navigate('/ads');
           return;
         }
@@ -270,16 +272,20 @@ const CreateAd: React.FC<CreateAdProps> = ({ user, onUpdateUser }) => {
         });
        if (user) {
          onUpdateUser({ ...user, credits: Math.max(0, user.credits - 1) });
+         // Notification crédits bas si moins de 3 crédits restants
+         if (user.credits - 1 <= 3 && user.credits - 1 > 0) {
+           notificationService.creditsLow(user.credits - 1);
+         }
        }
        localStorage.setItem('last_ad_id', created.id);
        sessionStorage.setItem('flash', JSON.stringify({
          type: 'success',
          message: "Annonce publiee avec succes.",
        }));
+       notificationService.adPending(formData.title);
        navigate('/upsell');
 
      } catch (error) {
-       console.error('Error saving ad:', error);
        const message = error instanceof Error ? error.message : "Erreur lors de la publication.";
        setSubmitError(message);
        sessionStorage.setItem('flash', JSON.stringify({

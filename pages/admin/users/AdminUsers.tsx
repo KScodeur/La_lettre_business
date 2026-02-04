@@ -2,11 +2,13 @@ import React, { useEffect, useState } from 'react';
 import { apiService } from '../../../services/apiService';
 import { StatusBadge } from '../../components/StatusBadge';
 import { Search, Ban, Check } from 'lucide-react';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 export const AdminUsers = () => {
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const { t } = useLanguage();
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -14,7 +16,6 @@ export const AdminUsers = () => {
         const data = await apiService.admin.listUsers();
         setUsers(data);
       } catch (error) {
-        console.error('Error fetching users:', error);
       } finally {
         setLoading(false);
       }
@@ -29,7 +30,6 @@ export const AdminUsers = () => {
       const updated = await apiService.admin.listUsers();
       setUsers(updated);
     } catch (error) {
-      console.error('Error updating user status:', error);
     }
   };
 
@@ -96,7 +96,7 @@ export const AdminUsers = () => {
                     <span className={`px-2 py-1 rounded text-xs font-bold ${
                       user.role === 'ADMIN' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-700'
                     }`}>
-                      {user.role}
+                      {t(`role.${user.role.toLowerCase()}`)}
                     </span>
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap">

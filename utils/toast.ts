@@ -111,7 +111,6 @@ export const toastPromise = <T,>(
  * @deprecated Utiliser toastError à la place
  */
 export const alert = (message: string) => {
-  console.warn('alert() est déprécié, utilisez toastError() ou toastWarning()');
   return toastError(message);
 };
 

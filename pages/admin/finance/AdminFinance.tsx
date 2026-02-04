@@ -13,7 +13,6 @@ export const AdminFinance = () => {
         const data = await apiService.admin.listTransactions();
         setTransactions(data);
       } catch (error) {
-        console.error('Error fetching transactions:', error);
       } finally {
         setLoading(false);
       }
@@ -30,7 +29,6 @@ export const AdminFinance = () => {
       const updated = await apiService.admin.listTransactions();
       setTransactions(updated);
     } catch (error) {
-      console.error('Error refunding transaction:', error);
     }
   };
 

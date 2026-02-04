@@ -38,7 +38,7 @@ const Unauthorized = React.lazy(() => import('./pages/Unauthorized'));
 interface ProtectedRouteProps {
   user: User | null;
   children: React.ReactNode;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 const ProtectedRoute = ({ user, children, onLogout }: ProtectedRouteProps) => {
@@ -69,12 +69,30 @@ const wrapWithErrorBoundary = (key: string, element: React.ReactElement) => (
   <ErrorBoundary key={key}>{element}</ErrorBoundary>
 );
 
+const EXPLICIT_LOGOUT_KEY = 'llb-explicit-logout';
+
 const App = () => {
   const user = useSessionStore((state) => state.user);
   const setUser = useSessionStore((state) => state.setUser);
   const [isLoading, setIsLoading] = useState(true);
 
-  const handleLogout = () => setUser(null);
+  const handleLogout = useCallback(async () => {
+    try {
+      await apiService.auth.logout();
+    } catch {
+      // Continue avec le logout local même si l'API échoue
+    }
+    // Marquer la déconnexion explicite pour éviter les refresh inutiles
+    sessionStorage.setItem(EXPLICIT_LOGOUT_KEY, 'true');
+    sessionStorage.removeItem('llb-session');
+    setUser(null);
+  }, [setUser]);
+
+  const handleLogin = useCallback((user: User) => {
+    // Nettoyer le flag de déconnexion explicite lors d'une nouvelle connexion
+    sessionStorage.removeItem(EXPLICIT_LOGOUT_KEY);
+    setUser(user);
+  }, [setUser]);
 
   const initialLoadRef = useRef(true);
 
@@ -95,6 +113,15 @@ const App = () => {
     );
 
   const refreshSession = useCallback(async () => {
+    // Ne pas tenter de refresh si l'utilisateur s'est déconnecté explicitement
+    if (typeof window !== 'undefined' && sessionStorage.getItem(EXPLICIT_LOGOUT_KEY) === 'true') {
+      if (initialLoadRef.current) {
+        setIsLoading(false);
+        initialLoadRef.current = false;
+      }
+      return;
+    }
+
     try {
       const me = await apiService.users.getMe();
       setUser(me);
@@ -136,7 +163,7 @@ const App = () => {
             <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>
               <Routes>
                 <Route path="/" element={<Landing />} />
-                <Route path="/login" element={<Login onLogin={setUser} />} />
+                <Route path="/login" element={<Login onLogin={handleLogin} />} />
                 <Route path="/unauthorized" element={<Unauthorized />} />
 
                 <Route

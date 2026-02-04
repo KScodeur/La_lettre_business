@@ -50,14 +50,12 @@ const Stats: React.FC = () => {
         if (adsResult.status === 'fulfilled') {
           setAds(adsResult.value);
         } else {
-          console.error('Error fetching ads:', adsResult.reason);
           setAds([]);
         }
 
         if (statsResult.status === 'fulfilled') {
           setOverview(statsResult.value);
         } else {
-          console.error('Error fetching stats:', statsResult.reason);
           setOverview({ adsCount: 0, publishedCount: 0, pendingCount: 0, totalClicks: 0, avgCtr: 0 });
         }
 
@@ -67,14 +65,12 @@ const Stats: React.FC = () => {
             .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
           setTotalSpent(spent);
         } else {
-          console.error('Error fetching transactions:', transactionsResult.reason);
           setTotalSpent(0);
         }
 
         setLoading(false);
       })
       .catch((error) => {
-        console.error('Unexpected error fetching stats data:', error);
         setLoading(false);
       });
   }, []);

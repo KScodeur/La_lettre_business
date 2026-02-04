@@ -15,7 +15,6 @@ export const AdminInventory = () => {
         const data = await apiService.admin.inventory(period);
         setInventory(data);
       } catch (error) {
-        console.error('Error fetching inventory:', error);
       } finally {
         setLoading(false);
       }

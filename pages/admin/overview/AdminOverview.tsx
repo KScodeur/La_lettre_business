@@ -48,10 +48,8 @@ export const AdminOverview = () => {
           setTransactions(transactionsData);
           setTopClients(clientsData);
         } catch (err) {
-          console.error('Error fetching additional data:', err);
         }
       } catch (error) {
-        console.error('Error fetching overview data:', error);
       } finally {
         setLoading(false);
       }
@@ -67,7 +65,6 @@ export const AdminOverview = () => {
       const updated = await apiService.admin.listTransactions();
       setTransactions(updated);
     } catch (error) {
-      console.error('Error refunding transaction:', error);
     }
   };
 

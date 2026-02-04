@@ -6,7 +6,7 @@ import { User, UserRole } from '../types';
 interface ProtectedAdminRouteProps {
   user: User | null;
   children: React.ReactNode;
-  onLogout: () => void;
+  onLogout: () => Promise<void>;
 }
 
 const ProtectedAdminRoute = ({ user, children, onLogout }: ProtectedAdminRouteProps) => {

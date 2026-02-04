@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { ArrowLeft, Download, FileText, FileSpreadsheet } from 'lucide-react';
-import { apiService } from '../services/apiService';
+import { apiService, API_BASE } from '../services/apiService';
 import { AdPerformanceStats, AdStatus } from '../types';
 
 const statusStyles: Record<AdStatus, string> = {
@@ -69,13 +69,10 @@ const AdDetail: React.FC = () => {
   const handleExportCsv = async () => {
     if (!id) return;
     try {
-      const token = localStorage.getItem('auth_token');
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/ad/${id}`,
+        `${API_BASE}/analytics/export/ad/${id}`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include',
         }
       );
 
@@ -91,7 +88,6 @@ const AdDetail: React.FC = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Erreur export CSV:', error);
       alert('Erreur lors de l\'export CSV');
     }
   };
@@ -99,13 +95,10 @@ const AdDetail: React.FC = () => {
   const handleExportPdf = async () => {
     if (!id) return;
     try {
-      const token = localStorage.getItem('auth_token');
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/ad/${id}/pdf`,
+        `${API_BASE}/analytics/export/ad/${id}/pdf`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include',
         }
       );
 
@@ -121,7 +114,6 @@ const AdDetail: React.FC = () => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Erreur export PDF:', error);
       alert('Erreur lors de l\'export PDF');
     }
   };

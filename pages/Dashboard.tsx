@@ -1,13 +1,14 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { TrendingUp, MousePointer, Eye, Wallet, MapPin, Loader2, MoreVertical, Plus, BellRing, X, Filter, Trash2, AlertTriangle, ArrowUpRight, Clock, ArrowRight, Crown, Zap, Pencil, Copy, FileText, FileSpreadsheet } from 'lucide-react';
-import { apiService } from '../services/apiService';
+import { TrendingUp, MousePointer, Eye, Wallet, Loader2, Plus, BellRing, X, Filter, AlertTriangle, ArrowRight, Clock, FileText, FileSpreadsheet, Download, ChevronDown, Zap } from 'lucide-react';
+import { apiService, API_BASE } from '../services/apiService';
 import { notificationService } from '../services/notificationService';
-import { Ad, AdStatus, User } from '../types';
+import { Ad, User } from '../types';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import AdPreview from '../components/AdPreview';
+import CampaignsTable, { getCampaignStatusOptions } from '../components/CampaignsTable';
 
 const data = [
   { name: 'Lun', clicks: 40 },
@@ -53,6 +54,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
   const [totalSpent, setTotalSpent] = useState(0);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showTransactions, setShowTransactions] = useState(false);
+  const [exportDropdownOpen, setExportDropdownOpen] = useState(false);
   
   // Filter States
   const [filters, setFilters] = useState({
@@ -90,19 +92,15 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       .then(([adsResult, statsResult, transactionsResult]) => {
         // Handle ads
         if (adsResult.status === 'fulfilled') {
-          if (import.meta.env.DEV) console.log('Ads received from API:', adsResult.value);
           setAds(adsResult.value);
         } else {
-          if (import.meta.env.DEV) console.error('Error fetching ads:', adsResult.reason);
           setAds([]);
         }
 
         // Handle stats
         if (statsResult.status === 'fulfilled') {
-          if (import.meta.env.DEV) console.log('Stats received from API:', statsResult.value);
           setOverview(statsResult.value);
         } else {
-          if (import.meta.env.DEV) console.error('Error fetching stats:', statsResult.reason);
           setOverview({ adsCount: 0, publishedCount: 0, pendingCount: 0, totalClicks: 0, avgCtr: 0 });
         }
 
@@ -114,31 +112,40 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
             .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
           setTotalSpent(spent);
         } else {
-          if (import.meta.env.DEV) console.error('Error fetching transactions:', transactionsResult.reason);
           setTransactions([]);
         }
 
         setLoading(false);
       })
       .catch((error) => {
-        if (import.meta.env.DEV) console.error('Unexpected error fetching dashboard data:', error);
         setLoading(false);
       });
   };
 
   useEffect(() => {
     fetchDashboardData();
-  }, [location.key]);
+
+    // Vérifier les crédits bas et notifier si nécessaire
+    if (user && user.credits > 0 && user.credits <= 3) {
+      // Ne notifier que si pas déjà notifié récemment (stocké dans sessionStorage)
+      const lastNotification = sessionStorage.getItem('credits_low_notified');
+      const lastNotified = lastNotification ? new Date(lastNotification).getTime() : 0;
+      const hoursSinceLastNotification = (Date.now() - lastNotified) / (1000 * 60 * 60);
+
+      if (hoursSinceLastNotification > 24) { // Pas plus d'une notification par 24h
+        notificationService.creditsLow(user.credits);
+        sessionStorage.setItem('credits_low_notified', new Date().toISOString());
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleExportOverviewCsv = async () => {
     try {
-      const token = localStorage.getItem('auth_token');
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/overview`,
+        `${API_BASE}/analytics/export/overview`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include',
         }
       );
 
@@ -154,20 +161,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Erreur export CSV:', error);
       alert('Erreur lors de l\'export CSV');
     }
   };
 
   const handleExportOverviewPdf = async () => {
     try {
-      const token = localStorage.getItem('auth_token');
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/overview/pdf`,
+        `${API_BASE}/analytics/export/overview/pdf`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include',
         }
       );
 
@@ -183,20 +186,16 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Erreur export PDF:', error);
       alert('Erreur lors de l\'export PDF');
     }
   };
 
   const handleExportAdsListCsv = async () => {
     try {
-      const token = localStorage.getItem('auth_token');
       const response = await fetch(
-        `${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/analytics/export/ads`,
+        `${API_BASE}/analytics/export/ads`,
         {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+          credentials: 'include',
         }
       );
 
@@ -212,7 +211,6 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
       a.remove();
       window.URL.revokeObjectURL(url);
     } catch (error) {
-      console.error('Erreur export CSV:', error);
       alert('Erreur lors de l\'export CSV');
     }
   };
@@ -254,19 +252,10 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     navigate('/create', { state: { editAd: ad, mode: 'copy' } });
   };
 
-  const getStatusStyle = (status: AdStatus) => {
-    switch (status) {
-      case AdStatus.PUBLISHED: return 'bg-green-50 text-green-700 border-green-200';
-      case AdStatus.SCHEDULED: return 'bg-blue-50 text-blue-700 border-blue-200';
-      case AdStatus.PENDING: return 'bg-amber-50 text-amber-700 border-amber-200';
-      default: return 'bg-slate-100 text-slate-600 border-slate-200';
-    }
-  };
-
   const uniqueCountries = ['All', ...Array.from(new Set(ads.map(ad => ad.country || 'France')))];
   const uniqueDepartments = ['All', ...Array.from(new Set(ads.map(ad => ad.department)))];
   const uniqueSectors = ['All', ...Array.from(new Set(ads.map(ad => ad.sector)))];
-  const uniqueStatuses = ['All', ...Object.values(AdStatus)];
+  const statusOptions = getCampaignStatusOptions(t);
 
   const filteredAds = ads.filter(ad => {
     const matchStatus = filters.status === 'All' || ad.status === filters.status;
@@ -275,11 +264,6 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
     const matchSector = filters.sector === 'All' || ad.sector === filters.sector;
     return matchStatus && matchCountry && matchDept && matchSector;
   });
-
-  // Debug logs
-  console.log('Total ads:', ads.length);
-  console.log('Filtered ads:', filteredAds.length);
-  console.log('Current filters:', filters);
 
   if (loading) return <div className="flex justify-center items-center h-96"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
 
@@ -302,34 +286,92 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
         </div>
       )}
 
+      {/* NOTIFICATION PERMISSION BANNER */}
+      {showNotifBanner && (
+        <div className="mb-6 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-xl p-4 flex items-center justify-between shadow-sm animate-fade-in-down">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-white rounded-full shadow-sm text-blue-500">
+              <BellRing className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="font-bold text-blue-900 text-lg">Activer les notifications</h3>
+              <p className="text-sm text-blue-700">Recevez des alertes en temps réel pour vos annonces et newsletters</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={enableNotifications}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition"
+            >
+              Activer
+            </button>
+            <button
+              onClick={() => setShowNotifBanner(false)}
+              className="text-blue-400 hover:text-blue-600 p-2"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Export Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-        <h2 className="text-xl font-bold text-slate-900">{t('dash.kpi.title') || 'Statistiques globales'}</h2>
-        <div className="flex items-center gap-2">
+        <h2 className="text-xl font-bold text-slate-900">{'Statistiques globales'}</h2>
+        <div className="relative">
           <button
-            onClick={handleExportOverviewCsv}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
-            title="Exporter les statistiques globales en CSV"
+            onClick={() => setExportDropdownOpen(!exportDropdownOpen)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 shadow-sm transition"
           >
-            <FileSpreadsheet className="w-4 h-4" />
-            Stats CSV
+            <Download className="w-4 h-4" />
+            <span>Exporter</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${exportDropdownOpen ? 'rotate-180' : ''}`} />
           </button>
-          <button
-            onClick={handleExportOverviewPdf}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
-            title="Exporter les statistiques globales en PDF"
-          >
-            <FileText className="w-4 h-4" />
-            Stats PDF
-          </button>
-          <button
-            onClick={handleExportAdsListCsv}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-semibold border border-slate-200 hover:bg-slate-100 text-slate-700"
-            title="Exporter la liste des annonces en CSV"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-            Annonces CSV
-          </button>
+
+          {/* Dropdown Menu */}
+          {exportDropdownOpen && (
+            <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-xl shadow-lg border border-slate-200 py-2 z-50">
+              <button
+                onClick={() => {
+                  handleExportOverviewCsv();
+                  setExportDropdownOpen(false);
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-green-600" />
+                <div>
+                  <p className="font-semibold">Statistiques CSV</p>
+                  <p className="text-xs text-slate-500">Exporter vos statistiques globales</p>
+                </div>
+              </button>
+              <button
+                onClick={() => {
+                  handleExportOverviewPdf();
+                  setExportDropdownOpen(false);
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition"
+              >
+                <FileText className="w-4 h-4 text-red-600" />
+                <div>
+                  <p className="font-semibold">Statistiques PDF</p>
+                  <p className="text-xs text-slate-500">Rapport PDF de vos statistiques</p>
+                </div>
+              </button>
+              <button
+                onClick={() => {
+                  handleExportAdsListCsv();
+                  setExportDropdownOpen(false);
+                }}
+                className="w-full px-4 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-3 transition"
+              >
+                <FileSpreadsheet className="w-4 h-4 text-blue-600" />
+                <div>
+                  <p className="font-semibold">Annonces CSV</p>
+                  <p className="text-xs text-slate-500">Liste complète de vos annonces</p>
+                </div>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -399,7 +441,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
           <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center">
                 <h3 className="text-lg font-bold text-slate-900">{t('dash.table.title')}</h3>
-                <button className="text-sm text-primary font-medium hover:underline">{t('common.view')} All</button>
+                <button className="text-sm text-primary font-medium hover:underline">{t('dash.table.view_all')}</button>
             </div>
             
             {/* Filter Bar */}
@@ -413,135 +455,21 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                  value={filters.status}
                  onChange={(e) => setFilters({...filters, status: e.target.value})}
                >
-                 <option value="All">All Status</option>
-                 {uniqueStatuses.filter(s => s !== 'All').map(s => <option key={s} value={s}>{s}</option>)}
+                 {statusOptions.map((option) => (
+                   <option key={option.value} value={option.value}>
+                     {option.label}
+                   </option>
+                 ))}
                </select>
             </div>
 
-            <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                    <thead className="bg-slate-50 text-slate-500 text-xs uppercase font-semibold">
-                        <tr>
-                            <th className="px-6 py-4">{t('dash.table.ad')}</th>
-                            <th className="px-6 py-4">{t('dash.table.target')}</th>
-                            <th className="px-6 py-4">{t('dash.table.trend')} (7j)</th>
-                            <th className="px-6 py-4">{t('dash.table.perf')}</th>
-                            <th className="px-6 py-4">{t('common.status')}</th>
-                            <th className="px-6 py-4 text-right">Action</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredAds.length > 0 ? (
-                        filteredAds.map((ad) => (
-                          <tr key={ad.id} className={`transition hover:bg-slate-50/80 ${ad.isPremium ? 'bg-amber-50/30' : ''}`}>
-                              <td className={`px-6 py-4 ${ad.isPremium ? 'border-l-4 border-amber-400 pl-[20px]' : 'border-l-4 border-transparent'}`}>
-                                  <div className="flex items-center gap-3">
-                                      <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold relative ${ad.isPremium ? 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-md' : 'bg-indigo-100 text-primary'}`}>
-                                        {ad.isPremium && <Crown className="w-4 h-4 absolute -top-1.5 -right-1.5 text-amber-300 fill-amber-300 drop-shadow-sm" />}
-                                        {ad.title.charAt(0)}
-                                      </div>
-                                      <div>
-                                          <div className="flex items-center gap-2">
-                                            <p className="font-bold text-slate-900 text-sm">{ad.title}</p>
-                                            {ad.isPremium && (
-                                                <span className="text-[10px] font-extrabold bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded uppercase tracking-wide flex items-center gap-1 border border-amber-200">
-                                                    <Zap className="w-3 h-3 fill-amber-700" /> PRO
-                                                </span>
-                                            )}
-                                          </div>
-                                          <p className="text-xs text-slate-500">{ad.sector}</p>
-                                      </div>
-                                  </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                  <div className="flex flex-col gap-1">
-                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 w-fit">
-                                        <MapPin className="w-3 h-3" /> {ad.department}
-                                    </span>
-                                    {ad.country && <span className="text-[10px] text-slate-400 ml-1">{ad.country}</span>}
-                                  </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                  <div className="h-10 w-24">
-                                      {ad.dailyClicks && ad.dailyClicks.some(v => v > 0) ? (
-                                        <ResponsiveContainer width="100%" height="100%">
-                                          <AreaChart data={ad.dailyClicks.map((val, i) => ({ i, val }))}>
-                                            <Area 
-                                              type="monotone" 
-                                              dataKey="val" 
-                                              stroke={ad.isPremium ? "#F59E0B" : "#4F46E5"} 
-                                              fill={ad.isPremium ? "#FEF3C7" : "#EEF2FF"} 
-                                              strokeWidth={2}
-                                              isAnimationActive={false}
-                                            />
-                                          </AreaChart>
-                                        </ResponsiveContainer>
-                                      ) : (
-                                        <div className="h-full w-full flex items-center justify-center text-xs text-slate-300">
-                                          --
-                                        </div>
-                                      )}
-                                  </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                  <div className="w-24">
-                                      <div className="flex justify-between text-xs mb-1">
-                                          <span className="font-medium text-slate-700">{ad.clicks} Clics</span>
-                                      </div>
-                                      <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                                          <div className={`h-full rounded-full ${ad.isPremium ? 'bg-amber-500' : 'bg-green-500'}`} style={{width: `${Math.min(ad.ctr * 10, 100)}%`}}></div>
-                                      </div>
-                                  </div>
-                              </td>
-                              <td className="px-6 py-4">
-                                  <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${getStatusStyle(ad.status)}`}>
-                                      {ad.status}
-                                  </span>
-                              </td>
-                              <td className="px-6 py-4 text-right">
-                                  <div className="flex justify-end gap-2">
-                                    <button 
-                                        onClick={() => setViewAd(ad)}
-                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
-                                        title="Voir"
-                                    >
-                                        <Eye className="w-4 h-4" />
-                                    </button>
-                                    <button 
-                                        onClick={() => openEdit(ad)}
-                                        className="p-2 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition"
-                                        title="Modifier"
-                                    >
-                                        <Pencil className="w-4 h-4" />
-                                    </button>
-                                    <button 
-                                        onClick={() => openCopy(ad)}
-                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition"
-                                        title="Copier"
-                                    >
-                                        <Copy className="w-4 h-4" />
-                                    </button>
-                                    <button 
-                                        onClick={() => openDeleteModal(ad.id)}
-                                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                                        title="Supprimer"
-                                    >
-                                        <Trash2 className="w-4 h-4" />
-                                    </button>
-                                  </div>
-                              </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan={6} className="px-6 py-12 text-center text-slate-500">
-                             No ads found.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                </table>
-            </div>
+            <CampaignsTable
+              ads={filteredAds}
+              onViewAd={setViewAd}
+              onEditAd={openEdit}
+              onCopyAd={openCopy}
+              onDeleteAd={openDeleteModal}
+            />
           </div>
         </div>
 
@@ -636,7 +564,20 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {transactions.slice(0, showTransactions ? transactions.length : 3).map((tx) => (
+                  {transactions.slice(0, showTransactions ? transactions.length : 3).map((tx) => {
+                    // Formatage sécurisé de la date
+                    const formatDate = (dateStr: string | undefined) => {
+                      if (!dateStr) return 'Date inconnue';
+                      const date = new Date(dateStr);
+                      if (isNaN(date.getTime())) return 'Date invalide';
+                      return date.toLocaleDateString('fr-FR', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric'
+                      });
+                    };
+
+                    return (
                     <div
                       key={tx.id}
                       className="flex items-center justify-between p-3 rounded-xl border border-slate-100 hover:border-indigo-100 hover:bg-indigo-50/30 transition"
@@ -650,11 +591,7 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                             {tx.credits} Crédits
                           </p>
                           <p className="text-xs text-slate-500">
-                            {new Date(tx.createdAt).toLocaleDateString('fr-FR', {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric'
-                            })}
+                            {formatDate(tx.createdAt || tx.created_at || tx.date)}
                           </p>
                         </div>
                       </div>
@@ -673,7 +610,8 @@ const Dashboard: React.FC<DashboardProps> = ({ user }) => {
                         </span>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
            </div>

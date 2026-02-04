@@ -21,7 +21,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (['fr', 'en', 'es'].includes(browserLang)) {
       setLanguage(browserLang as Language);
     } else {
-      setLanguage('en'); // Default fallback for other languages
+      setLanguage('fr'); // Default fallback for other languages
     }
   }, []);
 
@@ -47,7 +47,21 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 export const useLanguage = () => {
   const context = useContext(LanguageContext);
   if (!context) {
-    throw new Error('useLanguage must be used within a LanguageProvider');
+    console.warn('useLanguage called outside of LanguageProvider, falling back to default translations.');
+    const fallback = translations['fr'];
+    return {
+      language: 'fr' as Language,
+      setLanguage: () => {},
+      t: (key: string, params?: Record<string, string | number>) => {
+        let text = (fallback as any)[key] || (translations['en'] as any)[key] || key;
+        if (params) {
+          Object.entries(params).forEach(([paramKey, paramValue]) => {
+            text = text.replace(`{${paramKey}}`, String(paramValue));
+          });
+        }
+        return text;
+      },
+    };
   }
   return context;
 };

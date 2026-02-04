@@ -1,6 +1,10 @@
 
 export const translations = {
   fr: {
+    // Role labels
+    "role.admin": "Administrateur",
+    "role.advertiser": "Annonceur",
+    "role.guest": "Visiteur",
     // General
     "app.name": "Business 2.0",
     "common.loading": "Chargement...",
@@ -106,6 +110,16 @@ export const translations = {
     "dash.table.target": "Cible",
     "dash.table.trend": "Tendance",
     "dash.table.perf": "Performance",
+    "dash.table.price": "Prix",
+    "dash.table.view_all": "Voir tout",
+    "dash.table.no_ads": "Aucune annonce trouvée.",
+    "dash.table.actions": "Action",
+    "dash.status.all": "Tous les statuts",
+    "dash.status.pending": "En attente",
+    "dash.status.published": "Publiée",
+    "dash.status.scheduled": "Planifiée",
+    "dash.status.rejected": "Rejetée",
+    "dash.status.draft": "Brouillon",
     "dash.timeline.title": "Prochaines diffusions",
 
     // Create Ad
@@ -267,6 +281,9 @@ export const translations = {
     "login.switch_login": "Se connecter"
   },
   en: {
+    "role.admin": "Admin",
+    "role.advertiser": "Advertiser",
+    "role.guest": "Guest",
     "app.name": "Business 2.0",
     "common.loading": "Loading...",
     "common.cancel": "Cancel",
@@ -369,6 +386,16 @@ export const translations = {
     "dash.table.target": "Target",
     "dash.table.trend": "Trend",
     "dash.table.perf": "Performance",
+    "dash.table.price": "Price",
+    "dash.table.view_all": "View all",
+    "dash.table.no_ads": "No ads found.",
+    "dash.table.actions": "Action",
+    "dash.status.all": "All statuses",
+    "dash.status.pending": "Pending",
+    "dash.status.published": "Published",
+    "dash.status.scheduled": "Scheduled",
+    "dash.status.rejected": "Rejected",
+    "dash.status.draft": "Draft",
     "dash.timeline.title": "Upcoming Broadcasts",
 
     "create.title": "New Studio",
@@ -523,6 +550,9 @@ export const translations = {
     "login.switch_login": "Log In"
   },
   es: {
+    "role.admin": "Administrador",
+    "role.advertiser": "Anunciante",
+    "role.guest": "Invitado",
     "app.name": "Business 2.0",
     "common.loading": "Cargando...",
     "common.cancel": "Cancelar",
