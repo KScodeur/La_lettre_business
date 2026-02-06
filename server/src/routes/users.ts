@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../db/prisma.js";
 import { requireAuth } from "../middleware/auth.js";
 import { ApiError } from "../middleware/errors.js";
+import { config } from "../config.js";
 
 export const usersRouter = Router();
 
@@ -129,38 +130,32 @@ usersRouter.get("/me/transactions/:id/invoice", requireAuth, async (req, res, ne
     // Utiliser la facture Stripe au lieu de générer notre propre PDF
     if (transaction.provider === "stripe" && transaction.providerRef) {
       const Stripe = (await import("stripe")).default;
-      const stripe = new Stripe(config.STRIPE_SECRET_KEY ?? '', { apiVersion: "2024-06-20" });
+      const stripe = new Stripe(config.STRIPE_SECRET_KEY ?? '') as any;
 
-      // Récupérer la session Stripe
-      const session = await stripe.checkout.sessions.retrieve(transaction.providerRef);
+      try {
+        // Récupérer la session Stripe
+        const session = await stripe.checkout.sessions.retrieve(transaction.providerRef);
 
-      // Récupérer les factures associées à cette session
-      const invoices = await stripe.invoices.list({
-        limit: 1,
-      });
+        // Essayer de récupérer le reçu PDF via le PaymentIntent
+        if (session.payment_intent) {
+          const paymentIntent = await stripe.paymentIntents.retrieve(session.payment_intent);
+          const charges = paymentIntent.charges?.data || [];
 
-      // Chercher une facture liée à cette session
-      let invoiceUrl: string | null = null;
-      for (const invoice of invoices.data) {
-        if (invoice.payment_intent === session.payment_intent) {
-          invoiceUrl = invoice.invoice_pdf;
-          break;
+          if (charges.length > 0 && charges[0].receipt_pdf_url) {
+            return res.redirect(charges[0].receipt_pdf_url);
+          }
         }
-      }
 
-      // Si on trouve une facture Stripe, on redirige vers celle-ci
-      if (invoiceUrl) {
-        return res.redirect(invoiceUrl);
-      }
-
-      // Sinon, essayer de récupérer via le PaymentIntent
-      if (session.payment_intent) {
-        const paymentIntent = await stripe.paymentIntents.retrieve(session.payment_intent as string);
-        const charges = paymentIntent.charges?.data || [];
-
-        if (charges.length > 0 && charges[0].receipt_pdf_url) {
-          return res.redirect(charges[0].receipt_pdf_url);
+        // Si pas de reçu, rediriger vers la page Stripe de la session
+        if (session.invoice) {
+          const invoice = await stripe.invoices.retrieve(session.invoice);
+          if (invoice.invoice_pdf) {
+            return res.redirect(invoice.invoice_pdf);
+          }
         }
+      } catch (error) {
+        console.error("[Invoice] Error fetching Stripe invoice:", error);
+        // Continuer avec la facture générée en fallback
       }
     }
 

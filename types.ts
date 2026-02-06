@@ -55,6 +55,7 @@ export interface Ad {
 
 export interface Transaction {
   id: string;
+  userId?: string;
   userEmail: string;
   amount: number;
   credits: number;

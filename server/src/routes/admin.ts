@@ -29,6 +29,50 @@ adminRouter.patch("/users/:id/status", requireAuth, requireAdmin, async (req, re
   }
 });
 
+adminRouter.patch("/users/:id", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = z
+      .object({
+        name: z.string().min(1).optional(),
+        email: z.string().email().optional(),
+        role: z.enum(["ADMIN", "ADVERTISER", "GUEST"]).optional(),
+        companyName: z.string().max(255).optional(),
+        address: z.string().max(255).optional(),
+        siret: z.string().max(64).optional(),
+        vatNumber: z.string().max(64).optional(),
+      })
+      .refine((data) => Object.keys(data).length > 0, {
+        message: "Au moins un champ doit être renseigné",
+      })
+      .parse(req.body);
+
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
+      data: payload,
+    });
+    return res.json(user);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+adminRouter.patch("/users/:id/credits", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = z.object({ amount: z.number().int().positive() }).parse(req.body);
+    const user = await prisma.user.update({
+      where: { id: req.params.id },
+      data: {
+        credits: {
+          increment: payload.amount,
+        },
+      },
+    });
+    return res.json(user);
+  } catch (error) {
+    return next(error);
+  }
+});
+
 adminRouter.get("/ads", requireAuth, requireAdmin, async (req, res, next) => {
   try {
     const status = typeof req.query.status === "string" ? req.query.status : undefined;
@@ -78,6 +122,70 @@ adminRouter.patch("/ads/:id/status", requireAuth, requireAdmin, async (req, res,
       }
     }
     return res.json(ad);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+const adminAdSchema = z.object({
+  title: z.string().min(3).optional(),
+  body: z.string().min(10).optional(),
+  department: z.string().min(2).optional(),
+  sector: z.string().min(2).optional(),
+  country: z.string().min(2).optional(),
+  ctaText: z.string().optional(),
+  targetUrl: z.string().url().optional(),
+  imageUrl: z.string().optional(),
+  startDate: z.string().datetime().optional(),
+  endDate: z.string().datetime().optional(),
+  price: z.number().int().optional(),
+  isPremium: z.boolean().optional(),
+});
+
+adminRouter.patch("/ads/:id", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = adminAdSchema.parse(req.body);
+    if (!Object.keys(payload).length) {
+      return res.status(400).json({ message: "Au moins un champ doit être renseigné" });
+    }
+    const ad = await prisma.ad.update({
+      where: { id: req.params.id },
+      data: {
+        ...payload,
+        startDate: payload.startDate ? new Date(payload.startDate) : undefined,
+        endDate: payload.endDate ? new Date(payload.endDate) : undefined,
+      },
+    });
+    return res.json(ad);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+const requestEditSchema = z.object({
+  message: z.string().min(5),
+});
+
+adminRouter.post("/ads/:id/request-edit", requireAuth, requireAdmin, async (req, res, next) => {
+  try {
+    const payload = requestEditSchema.parse(req.body);
+    const ad = await prisma.ad.findUnique({
+      where: { id: req.params.id },
+      include: { user: true },
+    });
+    if (!ad) {
+      return res.status(404).json({ message: "Annonce introuvable" });
+    }
+    if (config.SMTP_FROM && ad.user?.email) {
+      const subject = `Modification requise pour votre annonce "${ad.title}"`;
+      await sendMail({
+        from: config.SMTP_FROM,
+        to: ad.user.email,
+        subject,
+        html: `<p>L'administrateur a demandé une mise à jour :</p><p>${payload.message}</p><p><strong>Titre :</strong> ${ad.title}</p><p><strong>Référence client :</strong> ${ad.user.name} - ${ad.user.email}</p>`,
+      });
+    }
+    return res.json({ message: "Notification envoyée" });
   } catch (error) {
     return next(error);
   }

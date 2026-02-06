@@ -16,14 +16,15 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [language, setLanguage] = useState<Language>('fr');
 
   useEffect(() => {
-    // Detect browser language
-    const browserLang = navigator.language.split('-')[0];
-    if (['fr', 'en', 'es'].includes(browserLang)) {
-      setLanguage(browserLang as Language);
-    } else {
-      setLanguage('fr'); // Default fallback for other languages
+    const storedLang = window.localStorage.getItem('language');
+    if (storedLang && ['fr', 'en', 'es'].includes(storedLang)) {
+      setLanguage(storedLang as Language);
     }
   }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem('language', language);
+  }, [language]);
 
   const t = (key: string, params?: Record<string, string | number>) => {
     const langData = translations[language] || translations['en'];

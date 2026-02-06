@@ -21,7 +21,7 @@ export const translations = {
     "common.amount": "Montant",
     "common.invoice": "Facture",
     "common.download": "Télécharger",
-    
+
     // Navigation
     "nav.dashboard": "Tableau de bord",
     "nav.ads": "Mes annonces",
@@ -50,7 +50,7 @@ export const translations = {
     "landing.nav.process": "Comment ça marche",
     "landing.nav.pricing": "Tarifs",
     "landing.demo_teaser": "Voir la démonstration interactive",
-    
+
     "landing.steps.title": "3 étapes vers la croissance",
     "landing.steps.subtitle": "Lancer une campagne n'a jamais été aussi simple. Aucune compétence technique requise.",
     "landing.step1.title": "1. Ciblez",
@@ -98,7 +98,7 @@ export const translations = {
     "landing.footer.terms": "CGV",
     "landing.footer.copyright": "© 2024 Business Letter 2.0. Tous droits réservés.",
     "landing.footer.made_with": "Made with ❤️ in Paris",
-    
+
     // Dashboard
     "dash.kpi.active_campaigns": "Campagnes Actives",
     "dash.kpi.open_rate": "Taux d'ouverture",
@@ -130,7 +130,7 @@ export const translations = {
     "create.mode.spot.desc": "Une seule zone, un seul envoi.",
     "create.mode.network": "Réseau / Multi-zones",
     "create.mode.network.desc": "Franchises & récurrence.",
-    
+
     "create.step1.title": "Ciblage & Audience",
     "create.label.campaign_name": "Nom de la campagne",
     "create.label.country": "Pays Cible",
@@ -170,7 +170,7 @@ export const translations = {
     "pricing.secure_note": "Paiement sécurisé via Stripe. Satisfait ou remboursé sous 14 jours.",
 
     // Admin
-    "admin.title": "Console Admin",
+    "admin.title": "Console Administrateur",
     "admin.tab.overview": "Vue d'ensemble",
     "admin.tab.inventory": "Inventaire",
     "admin.tab.newsletters": "Newsletters",
@@ -179,11 +179,26 @@ export const translations = {
     "admin.tab.moderation": "Modération",
     "admin.tab.users": "Utilisateurs",
     "admin.tab.finance": "Finance",
-    
+
     "admin.inv.fill_rate": "Taux de remplissage",
     "admin.news.schedule": "Planification des Envois",
     "admin.affiliate.title": "Offres Partenaires (Affiliation)",
     "admin.simulator.title": "Simulateur d'Envoi",
+    "admin.overview.title": "Console Administrateur",
+    "admin.overview.subtitle": "Supervision et monitoring global",
+    "admin.overview.monthlyRevenue": "Revenu mensuel",
+    "admin.overview.totalUsers": "Total utilisateurs",
+    "admin.overview.activeAds": "Annonces actives",
+    "admin.overview.pendingReview": "En attente de validation",
+    "admin.overview.revenueEvolution": "Évolution du revenu",
+    "admin.overview.revenueSubtitle": "Volume des transactions nettes (6 mois)",
+    "admin.overview.campaignType": "Type de campagne",
+    "admin.overview.campaignSubtitle": "Volume actif par type",
+    "admin.overview.recentTransactions": "Transactions récentes",
+    "admin.overview.transactionDetails": "Voir les détails",
+    "admin.overview.transactionTotal": "{amount} €",
+    "admin.overview.refund": "Rembourser",
+    "admin.overview.lifetimeValue": "Valeur à vie",
 
     // Settings
     "settings.billing.history": "Historique des factures",
@@ -327,7 +342,7 @@ export const translations = {
     "landing.nav.process": "How it works",
     "landing.nav.pricing": "Pricing",
     "landing.demo_teaser": "See the interactive demo",
-    
+
     "landing.steps.title": "3 Steps to Growth",
     "landing.steps.subtitle": "Launching a campaign has never been this simple. No technical skills required.",
     "landing.step1.title": "1. Target",
@@ -457,6 +472,21 @@ export const translations = {
     "admin.news.schedule": "Broadcast Schedule",
     "admin.affiliate.title": "Affiliate Offers",
     "admin.simulator.title": "Broadcast Simulator",
+    "admin.overview.title": "Admin Console",
+    "admin.overview.subtitle": "Supervision globale et surveillance",
+    "admin.overview.monthlyRevenue": "Monthly Revenue",
+    "admin.overview.totalUsers": "Total Users",
+    "admin.overview.activeAds": "Active Ads",
+    "admin.overview.pendingReview": "Pending Review",
+    "admin.overview.revenueEvolution": "Revenue Evolution",
+    "admin.overview.revenueSubtitle": "Gross transaction volume (6 months)",
+    "admin.overview.campaignType": "Campaign Type",
+    "admin.overview.campaignSubtitle": "Active volume by type",
+    "admin.overview.recentTransactions": "Recent Transactions",
+    "admin.overview.transactionDetails": "View details",
+    "admin.overview.transactionTotal": "{amount} €",
+    "admin.overview.refund": "Refund",
+    "admin.overview.lifetimeValue": "Lifetime Value",
 
     "settings.billing.history": "Billing History",
     "settings.billing.history_desc": "Download invoices and view past transactions.",
@@ -596,7 +626,7 @@ export const translations = {
     "landing.nav.process": "Cómo funciona",
     "landing.nav.pricing": "Precios",
     "landing.demo_teaser": "Ver la demostración interactiva",
-    
+
     "landing.steps.title": "3 Pasos hacia el crecimiento",
     "landing.steps.subtitle": "Lanzar una campaña nunca fue tan simple. No se requiere experiencia técnica.",
     "landing.features.title": "Todo lo que necesita.",
@@ -620,7 +650,7 @@ export const translations = {
     "landing.footer.terms": "Términos",
     "landing.footer.copyright": "© 2024 Business Letter 2.0. Todos los derechos reservados.",
     "landing.footer.made_with": "Hecho con ❤️ en París",
-    
+
     "create.title": "Nuevo Estudio",
     "create.btn.publish": "Validar y Publicar (-1 Crédito)",
 
@@ -636,7 +666,7 @@ export const translations = {
     "pricing.popular": "Popular",
     "pricing.cta": "Comprar",
     "pricing.secure_note": "Pago seguro con Stripe. Satisfecho o reembolsado en 14 días.",
-    
+
     "settings.billing.history": "Historial de facturación",
     "settings.billing.history_desc": "Descargue facturas y vea transacciones pasadas.",
     "settings.billing.method": "Método de pago",

@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { User, Transaction } from '../types';
-import { apiService } from '../services/apiService';
+import { apiService, API_BASE } from '../services/apiService';
 import { toastError } from '../utils/toast';
 import { Save, User as UserIcon, Building, CreditCard, Loader2, Lock, Bell, Camera, Mail, AlertCircle, CheckCircle, Download, FileText } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -93,19 +93,8 @@ const Settings: React.FC<SettingsProps> = ({ user, onUpdateUser, initialTab = 'p
   };
 
   const downloadInvoice = async (txId: string) => {
-      try {
-        const blob = await apiService.users.downloadInvoice(txId);
-        const url = window.URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `invoice-${txId}.pdf`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-        window.URL.revokeObjectURL(url);
-      } catch {
-        toastError(t('settings.billing.download_error'));
-      }
+      // Ouvrir directement l'URL dans un nouvel onglet pour gérer la redirection Stripe
+      window.open(`${API_BASE}/users/me/transactions/${txId}/invoice`, '_blank');
   };
 
   const TabButton = ({ id, label, icon: Icon }: { id: TabType, label: string, icon: any }) => (

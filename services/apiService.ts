@@ -223,6 +223,21 @@ const download = async (
   return response.blob();
 };
 
+type AdminAdUpdatePayload = Partial<{
+  title: string;
+  body: string;
+  department: string;
+  sector: string;
+  country: string;
+  ctaText: string;
+  targetUrl: string;
+  imageUrl: string;
+  price: number;
+  startDate: string;
+  endDate: string;
+  isPremium: boolean;
+}>;
+
 export const apiService = {
   auth: {
     login: async (email: string, password: string) => {
@@ -276,6 +291,7 @@ export const apiService = {
       }),
   },
   admin: {
+    listUsers: () => request<User[]>("/admin/users"),
     listAds: (status?: string) =>
       request<any[]>(`/admin/ads${status ? `?status=${encodeURIComponent(status)}` : ""}`),
     updateAdStatus: (id: string, status: string) =>
@@ -283,6 +299,26 @@ export const apiService = {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
+    updateAd: (id: string, payload: AdminAdUpdatePayload) =>
+      request<Ad>(`/admin/ads/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    requestAdEdit: (id: string, message: string) =>
+      request<{ message: string }>(`/admin/ads/${id}/request-edit`, {
+        method: "POST",
+        body: JSON.stringify({ message }),
+      }),
+    updateUser: (id: string, payload: Partial<User>) =>
+      request<User>(`/admin/users/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }),
+    addUserCredits: (id: string, amount: number) =>
+      request<User>(`/admin/users/${id}/credits`, {
+        method: "PATCH",
+        body: JSON.stringify({ amount }),
+    }),
     listTransactions: () => request<any[]>("/admin/transactions"),
     refundTransaction: (id: string) =>
       request(`/admin/transactions/${id}/refund`, { method: "PATCH" }),

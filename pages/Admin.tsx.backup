@@ -421,7 +421,7 @@ const Admin = () => {
             </div>
             <div>
                 <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">{t('admin.title')}</h1>
-                <p className="text-slate-500 font-medium">Global Supervision & Monitoring</p>
+                <p className="text-slate-500 font-medium">Supervision globale et surveillance</p>
             </div>
         </div>
       </div>
@@ -432,7 +432,7 @@ const Admin = () => {
               
               {/* TOP KPI CARDS */}
               <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <KpiCard icon={DollarSign} label="Monthly Revenue" value="12,450 €" trend="+15%" colorClass="text-emerald-600" bgClass="bg-emerald-50" />
+                  <KpiCard icon={DollarSign} label="on ue" value="12,450 €" trend="+15%" colorClass="text-emerald-600" bgClass="bg-emerald-50" />
                   <KpiCard icon={Users} label="Total Users" value={users.length} trend="+8%" colorClass="text-blue-600" bgClass="bg-blue-50" />
                   <KpiCard icon={FileText} label="Active Ads" value={ads.filter(a => a.status === AdStatus.PUBLISHED).length} trend="+24%" colorClass="text-indigo-600" bgClass="bg-indigo-50" />
                   <KpiCard icon={AlertCircle} label="Pending Review" value={pendingAds.length} colorClass="text-amber-600" bgClass="bg-amber-50" />

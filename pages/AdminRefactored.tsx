@@ -74,7 +74,7 @@ const Admin = () => {
                 <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
                   Administration
                 </h1>
-                <p className="text-slate-500 font-medium">Global Supervision & Monitoring</p>
+                <p className="text-slate-500 font-medium">Supervision globale et surveillance</p>
               </div>
             </div>
           </div>
@@ -89,11 +89,10 @@ const Admin = () => {
                   <button
                     key={tabInfo.id}
                     onClick={() => window.location.href = `/admin/${tabInfo.id}`}
-                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm transition-all ${
-                      isActive
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-sm transition-all ${isActive
                         ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/20'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <Icon className="w-4 h-4" />
                     {tabInfo.label}

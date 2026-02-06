@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../../../services/apiService';
 import { KPICard } from '../../components/KPICard';
-import { DollarSign, Users, FileText, AlertCircle, CreditCard, Trophy } from 'lucide-react';
+import { DollarSign, Users, FileText, AlertCircle, CreditCard } from 'lucide-react';
 import {
   AreaChart,
   Area,
@@ -15,8 +15,10 @@ import {
   Cell,
   Legend,
 } from 'recharts';
+import { useLanguage } from '../../../contexts/LanguageContext';
 
 export const AdminOverview = () => {
+  const { t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState<any[]>([]);
   const [ads, setAds] = useState<any[]>([]);
@@ -81,11 +83,20 @@ export const AdminOverview = () => {
 
   return (
     <div className="space-y-8 animate-fade-in">
+      <div className="flex items-center gap-3">
+        <div className="w-14 h-14 rounded-2xl bg-slate-900 flex items-center justify-center shadow-lg text-white">
+          <DollarSign className="w-6 h-6" />
+        </div>
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900">{t('admin.overview.title')}</h2>
+          <p className="text-sm text-slate-500">{t('admin.overview.subtitle')}</p>
+        </div>
+      </div>
       {/* TOP KPI CARDS */}
       <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPICard
           icon={DollarSign}
-          label="Monthly Revenue"
+          label={t('admin.overview.monthlyRevenue')}
           value={`${revenueData.reduce((sum, item) => sum + item.value, 0)} €`}
           trend="+15%"
           colorClass="text-emerald-600"
@@ -93,7 +104,7 @@ export const AdminOverview = () => {
         />
         <KPICard
           icon={Users}
-          label="Total Users"
+          label={t('admin.overview.totalUsers')}
           value={users.length}
           trend="+8%"
           colorClass="text-blue-600"
@@ -101,7 +112,7 @@ export const AdminOverview = () => {
         />
         <KPICard
           icon={FileText}
-          label="Active Ads"
+          label={t('admin.overview.activeAds')}
           value={publishedAds.length}
           trend="+24%"
           colorClass="text-indigo-600"
@@ -109,7 +120,7 @@ export const AdminOverview = () => {
         />
         <KPICard
           icon={AlertCircle}
-          label="Pending Review"
+          label={t('admin.overview.pendingReview')}
           value={pendingAds.length}
           colorClass="text-amber-600"
           bgClass="bg-amber-50"
@@ -122,8 +133,8 @@ export const AdminOverview = () => {
         <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
           <div className="flex justify-between items-center mb-6">
             <div>
-              <h3 className="font-bold text-slate-900 text-lg">Revenue Evolution</h3>
-              <p className="text-sm text-slate-500">Gross transaction volume (6 months)</p>
+              <h3 className="font-bold text-slate-900 text-lg">{t('admin.overview.revenueEvolution')}</h3>
+              <p className="text-sm text-slate-500">{t('admin.overview.revenueSubtitle')}</p>
             </div>
           </div>
           <div className="h-72">
@@ -149,9 +160,9 @@ export const AdminOverview = () => {
         </div>
 
         {/* Ad Distribution */}
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-          <h3 className="font-bold text-slate-900 text-lg mb-2">Campaign Type</h3>
-          <p className="text-sm text-slate-500 mb-6">Active volume by type</p>
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 className="font-bold text-slate-900 text-lg mb-2">{t('admin.overview.campaignType')}</h3>
+            <p className="text-sm text-slate-500 mb-6">{t('admin.overview.campaignSubtitle')}</p>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -183,7 +194,7 @@ export const AdminOverview = () => {
           <div className="p-6 border-b border-slate-100 flex justify-between items-center">
             <h3 className="font-bold text-slate-900 flex items-center gap-2">
               <CreditCard className="w-5 h-5 text-slate-400" />
-              Recent Transactions
+              {t('admin.overview.recentTransactions')}
             </h3>
           </div>
           <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
@@ -208,7 +219,7 @@ export const AdminOverview = () => {
                       onClick={() => handleRefundTransaction(tx.id)}
                       className="block text-[10px] font-bold text-amber-600 hover:text-amber-700 mt-1"
                     >
-                      Refund
+                      {t('admin.overview.refund')}
                     </button>
                   )}
                 </div>
@@ -237,12 +248,12 @@ export const AdminOverview = () => {
                     <p className="text-xs text-slate-500">{client.email}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="font-bold text-slate-900 text-sm">
-                    {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(client.totalSpent || 0)}
-                  </p>
-                  <p className="text-xs text-slate-500">Lifetime Value</p>
-                </div>
+                  <div className="text-right">
+                    <p className="font-bold text-slate-900 text-sm">
+                      {new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(client.totalSpent || 0)}
+                    </p>
+                    <p className="text-xs text-slate-500">{t('admin.overview.lifetimeValue')}</p>
+                  </div>
               </div>
             ))}
           </div>
