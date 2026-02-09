@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Layout from './components/Layout';
 import { User, UserRole } from './types';
 import { LanguageProvider } from './contexts/LanguageContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { ConfirmProvider } from './components/ConfirmDialog';
 import { apiService } from './services/apiService';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -156,8 +157,9 @@ const App = () => {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <ConfirmProvider>
+      <ThemeProvider>
+        <LanguageProvider>
+          <ConfirmProvider>
           <ErrorBoundary>
             <Router>
             <Suspense fallback={<div className="min-h-screen flex items-center justify-center">Chargement...</div>}>

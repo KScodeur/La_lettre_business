@@ -12,7 +12,7 @@ module.exports = {
       watch: false, // Vite gère son propre hot reload
       env: {
         NODE_ENV: 'development',
-        VITE_API_BASE_URL: 'https://dev3.business-newsletter.com/api',
+        VITE_API_BASE_URL: 'https://app1.business-newsletter.com/api',
       },
       error_file: '/var/log/pm2/llb2-frontend-error.log',
       out_file: '/var/log/pm2/llb2-frontend-out.log',

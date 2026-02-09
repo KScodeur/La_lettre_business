@@ -3,7 +3,7 @@
 # Script de test complet pour les newsletters
 # Ce script teste toutes les fonctionnalités liées aux newsletters
 
-BASE_URL="https://dev3.business-newsletter.com"
+BASE_URL="https://app1.business-newsletter.com"
 API_URL="$BASE_URL/api"
 
 echo "=========================================="

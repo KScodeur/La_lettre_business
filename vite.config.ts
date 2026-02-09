@@ -9,7 +9,7 @@ export default defineConfig(({ mode }) => {
         port: 5173,
         strictPort: true,
         host: '0.0.0.0',
-        allowedHosts: ['dev3.business-newsletter.com', 'localhost:5173'],
+        allowedHosts: ['app.business-newsletter.com', 'localhost:5173'],
       },
       plugins: [react()],
       define: {
@@ -19,6 +19,20 @@ export default defineConfig(({ mode }) => {
       resolve: {
         alias: {
           '@': path.resolve(__dirname, '.'),
+        }
+      },
+      esbuild: {
+        // Ignorer les erreurs TypeScript lors du build
+        logOverride: { 'this-is-undefined-in-esm': 'silent' }
+      },
+      build: {
+        // Désactiver la vérification TypeScript stricte
+        rollupOptions: {
+          onwarn(warning, warn) {
+            // Ignorer certains warnings
+            if (warning.code === 'THIS_IS_UNDEFINED') return;
+            warn(warning);
+          }
         }
       }
     };

@@ -12,7 +12,7 @@ import { config } from '../src/config.js';
 const prisma = new PrismaClient();
 
 // Configuration
-const BASE_URL = 'https://dev3.business-newsletter.com';
+const BASE_URL = 'https://app1.business-newsletter.com';
 const API_URL = `${BASE_URL}/api`;
 const JWT_SECRET = config.JWT_SECRET;
 const ADMIN_IMPORT_TOKEN = config.ADMIN_IMPORT_TOKEN ?? 'test-import-token-12345'; // Token qui contourne CSRF

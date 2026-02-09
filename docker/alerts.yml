@@ -1,0 +1,141 @@
+# Règles d'alertes Prometheus pour LLB-v2
+groups:
+  - name: llb-application-alerts
+    interval: 30s
+    rules:
+      # Alertes Application
+      - alert: HighErrorRate
+        expr: rate(http_requests_total{status=~"5.."}[5m]) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Taux d'erreur élevé détecté"
+          description: "Le taux d'erreurs 5xx est supérieur à 5% sur {{ $labels.instance }}"
+
+      - alert: HighResponseTime
+        expr: histogram_quantile(0.95, rate(http_request_duration_seconds_bucket[5m])) > 1
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Temps de réponse élevé"
+          description: "Le 95ème percentile des temps de réponse est > 1s sur {{ $labels.instance }}"
+
+      - alert: ServiceDown
+        expr: up{job=~"pm2-apps|node-exporter"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Service indisponible"
+          description: "Le service {{ $labels.job }} sur {{ $labels.instance }} est down"
+
+  - name: llb-system-alerts
+    interval: 30s
+    rules:
+      # Alertes Système
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 10m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Utilisation CPU élevée"
+          description: "L'utilisation CPU est > 80% sur {{ $labels.instance }}"
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Utilisation mémoire élevée"
+          description: "L'utilisation mémoire est > 85% sur {{ $labels.instance }}"
+
+      - alert: DiskSpaceLow
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+        for: 5m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Espace disque faible"
+          description: "Moins de 15% d'espace disque disponible sur {{ $labels.instance }}"
+
+  - name: llb-database-alerts
+    interval: 30s
+    rules:
+      # Alertes Base de données
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "PostgreSQL indisponible"
+          description: "PostgreSQL est down sur {{ $labels.instance }}"
+
+      - alert: PostgresHighConnections
+        expr: (pg_stat_database_numbackends / pg_settings_max_connections) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Taux de connexions PostgreSQL élevé"
+          description: "Plus de 80% des connexions PostgreSQL sont utilisées"
+
+  - name: llb-redis-alerts
+    interval: 30s
+    rules:
+      # Alertes Redis
+      - alert: RedisDown
+        expr: redis_up == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: devops
+        annotations:
+          summary: "Redis indisponible"
+          description: "Redis est down sur {{ $labels.instance }}"
+
+      - alert: RedisHighMemoryUsage
+        expr: (redis_memory_used_bytes / redis_memory_max_bytes) * 100 > 80
+        for: 10m
+        labels:
+          severity: warning
+          team: devops
+        annotations:
+          summary: "Utilisation mémoire Redis élevée"
+          description: "Plus de 80% de la mémoire Redis est utilisée"
+
+  - name: llb-queue-alerts
+    interval: 30s
+    rules:
+      # Alertes BullMQ
+      - alert: QueueBacklog
+        expr: bullmq_queue_jobs{state="waiting"} > 1000
+        for: 15m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "Arriéré de jobs détecté"
+          description: "La queue {{ $labels.name }} a plus de 1000 jobs en attente"
+
+      - alert: HighJobFailureRate
+        expr: rate(bullmq_queue_jobs_failed_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Taux d'échec de jobs élevé"
+          description: "Le taux d'échec de jobs est > 10/min sur {{ $labels.name }}"

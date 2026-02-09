@@ -150,6 +150,39 @@ export const createApp = () => {
   }
   app.use("/uploads", express.static(uploadsDir));
 
+  // Servir les fichiers statiques du frontend
+  const frontendDist = path.resolve(process.cwd(), "../dist");
+  if (fs.existsSync(frontendDist)) {
+    app.use(express.static(frontendDist));
+
+    // Pour le SPA, renvoyer index.html pour les routes qui ne sont pas des API
+    app.get("*", (req, res, next) => {
+      // Si c'est une route API, passer au suivant
+      if (req.path.startsWith("/auth") ||
+          req.path.startsWith("/users") ||
+          req.path.startsWith("/admin") ||
+          req.path.startsWith("/ads") ||
+          req.path.startsWith("/packs") ||
+          req.path.startsWith("/checkout") ||
+          req.path.startsWith("/promos") ||
+          req.path.startsWith("/newsletters") ||
+          req.path.startsWith("/subscribers") ||
+          req.path.startsWith("/affiliates") ||
+          req.path.startsWith("/templates") ||
+          req.path.startsWith("/analytics") ||
+          req.path.startsWith("/api") ||
+          req.path.startsWith("/ai") ||
+          req.path.startsWith("/uploads") ||
+          req.path.startsWith("/webhooks") ||
+          req.path.startsWith("/health") ||
+          req.path.startsWith("/readyz")) {
+        return next();
+      }
+      // Sinon, servir index.html pour le SPA
+      res.sendFile(path.join(frontendDist, "index.html"));
+    });
+  }
+
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });
   });

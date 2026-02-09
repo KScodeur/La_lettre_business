@@ -264,7 +264,7 @@ tail -f Campagnes/FR/$(date +%F)/newsletter-FR-75-*.html
 
 ## 🖥️ Interface Bull Board (Laravel Horizon-like)
 
-**URL**: `https://dev3.business-newsletter.com/admin/queues`
+**URL**: `https://app1.business-newsletter.com/admin/queues`
 
 Cette interface vous permet de voir en temps réel :
 - ✅ Tous les jobs en attente, en cours, terminés, échoués
@@ -308,7 +308,7 @@ REDIS_URL="redis://:password@localhost:6379"
 pm2 logs llb2-backend
 
 # Via Bull Board
-# https://dev3.business-newsletter.com/admin/queues
+# https://app1.business-newsletter.com/admin/queues
 ```
 
 ### Erreurs courantes

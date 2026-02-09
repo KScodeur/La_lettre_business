@@ -12,17 +12,19 @@ import {
 
 const resolveApiBase = () => {
   const envBase = import.meta.env.VITE_API_BASE_URL;
+  // Si envBase est explicitement défini (même vide), l'utiliser
+  if (envBase !== undefined) {
+    return envBase; // Sera "" si vide, ce qui utilise le domaine actuel
+  }
   if (typeof window !== "undefined") {
     const hostname = window.location.hostname;
     const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1";
     if (isLocalhost) {
-      if (envBase && envBase.includes("localhost")) {
-        return envBase;
-      }
       return "http://localhost:4000";
     }
   }
-  return envBase ?? "http://localhost:4000";
+  // En production, utilise une URL relative (vide) = domaine actuel
+  return "";
 };
 
 export const API_BASE = resolveApiBase();
