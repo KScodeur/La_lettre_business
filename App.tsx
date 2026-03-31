@@ -270,6 +270,7 @@ const App = () => {
         </ErrorBoundary>
       </ConfirmProvider>
     </LanguageProvider>
+    </ThemeProvider>
     </QueryClientProvider>
   );
 };
